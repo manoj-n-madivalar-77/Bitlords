@@ -1,0 +1,3392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SafeConnect â€“ Emergency Coordination System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <style>
+:root {
+  --bg: #0b1120;
+  --bg-elev: #111827;
+  --bg-card: #162033;
+  --bg-input: #0f172a;
+  --border: #26334d;
+  --text: #f1f5f9;
+  --text-muted: #94a3b8;
+  --primary: #3b82f6;
+  --primary-hover: #2563eb;
+  --danger: #ef4444;
+  --danger-glow: rgba(239, 68, 68, 0.42);
+  --success: #10b981;
+  --warn: #f59e0b;
+  --accent: #6366f1;
+  --radius: 14px;
+  --shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: radial-gradient(circle at top right, #172542 0%, var(--bg) 52%);
+  color: var(--text);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  line-height: 1.5;
+  min-height: 100vh;
+}
+
+code, pre, .mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+.hidden { display: none !important; }
+.small { font-size: 0.84rem; }
+.muted { color: var(--text-muted); }
+.text-warn { color: var(--warn); }
+.text-danger { color: var(--danger); }
+.text-success { color: var(--success); }
+.mt-sm { margin-top: 0.65rem; }
+.mt-lg { margin-top: 1.5rem; }
+.mb-md { margin-bottom: 1rem; }
+
+/* Safety Banner */
+.safety-banner {
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.16), rgba(239, 68, 68, 0.14));
+  border-bottom: 1px solid rgba(245, 158, 11, 0.35);
+  color: #fde68a;
+  font-size: 0.82rem;
+  padding: 0.45rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  text-align: center;
+}
+
+.safety-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warn);
+  flex-shrink: 0;
+}
+
+/* Topbar */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(11, 17, 32, 0.9);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  padding: 0.75rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.topbar-left, .topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  cursor: pointer;
+}
+
+.brand-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #ef4444, #b91c1c);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 4px 14px rgba(239, 68, 68, 0.35);
+}
+
+.brand-icon svg { width: 22px; height: 22px; }
+.brand-icon.large { width: 52px; height: 52px; margin: 0 auto 0.75rem; border-radius: 14px; }
+.brand-icon.large svg { width: 28px; height: 28px; }
+
+.brand-name {
+  display: block;
+  font-weight: 800;
+  font-size: 1.05rem;
+  letter-spacing: -0.02em;
+}
+
+.brand-sub {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+/* Status Pill */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.pulse-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.status-ready {
+  background: rgba(16, 185, 129, 0.14);
+  color: #34d399;
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+.status-active {
+  background: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.55);
+  animation: pillPulse 1.4s infinite;
+}
+
+.status-ack {
+  background: rgba(59, 130, 246, 0.2);
+  color: #93c5fd;
+  border-color: rgba(59, 130, 246, 0.5);
+}
+
+@keyframes pillPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5); }
+  50% { box-shadow: 0 0 0 7px rgba(239, 68, 68, 0); }
+}
+
+/* Nav Tabs */
+.nav-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.nav-tab {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid transparent;
+  padding: 0.45rem 0.85rem;
+  border-radius: 9px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.nav-tab:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.nav-tab.active {
+  color: #fff;
+  background: rgba(59, 130, 246, 0.18);
+  border-color: rgba(59, 130, 246, 0.45);
+}
+
+.tab-badge {
+  background: var(--danger);
+  color: #fff;
+  font-size: 0.7rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+}
+
+.engine-indicator {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  padding: 0.25rem 0.6rem;
+  border-radius: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.engine-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--success);
+}
+
+.user-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  padding: 0.25rem 0.5rem 0.25rem 0.3rem;
+  border-radius: 999px;
+}
+
+.avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+
+.user-name-short {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+/* Container & Views */
+.container {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+.view { display: none; }
+.view.active { display: block; animation: fadeIn 0.2s ease; }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.page-head h2 { margin: 0 0 0.2rem; font-size: 1.45rem; }
+.page-head p { margin: 0; }
+
+/* Cards */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+  box-shadow: var(--shadow);
+}
+
+.card h2, .card h3 { margin: 0 0 0.35rem; }
+.card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  padding: 0.58rem 1rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.btn-sm { padding: 0.42rem 0.78rem; font-size: 0.82rem; }
+.btn-xs { padding: 0.28rem 0.55rem; font-size: 0.75rem; }
+.btn-full { width: 100%; }
+
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover { background: var(--primary-hover); }
+
+.btn-accent { background: var(--accent); color: #fff; }
+.btn-accent:hover { filter: brightness(1.1); }
+
+.btn-secondary { background: #1e293b; color: var(--text); border-color: var(--border); }
+.btn-secondary:hover { background: #293548; }
+
+.btn-success { background: var(--success); color: #052e16; font-weight: 700; }
+.btn-success:hover { filter: brightness(1.08); }
+
+.btn-ghost { background: transparent; color: var(--text-muted); }
+.btn-ghost:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+
+.btn-outline-danger {
+  background: rgba(239, 68, 68, 0.1);
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.45);
+}
+.btn-outline-danger:hover { background: rgba(239, 68, 68, 0.22); }
+
+.btn-outline-warn {
+  background: rgba(245, 158, 11, 0.12);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.45);
+}
+.btn-outline-warn:hover { background: rgba(245, 158, 11, 0.22); }
+
+.btn-group, .action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: center;
+}
+
+.link-btn {
+  color: #60a5fa;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.link-btn:hover { text-decoration: underline; }
+
+/* Badges */
+.badge, .mono-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  background: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+}
+
+.mono-badge {
+  font-family: 'JetBrains Mono', monospace;
+  border-radius: 7px;
+  background: rgba(59, 130, 246, 0.15);
+  color: #93c5fd;
+  border: 1px solid rgba(59, 130, 246, 0.3);
+}
+
+.state-badge {
+  padding: 0.22rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.state-acknowledged { background: rgba(16, 185, 129, 0.18); color: #34d399; }
+.state-waiting, .state-notified { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+.state-not-notified { background: rgba(148, 163, 184, 0.14); color: #94a3b8; }
+.state-declined { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
+
+/* Forms & Inputs */
+.stack-form, .auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+}
+
+.field label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+input, select, textarea {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--text);
+  padding: 0.56rem 0.78rem;
+  font-family: inherit;
+  font-size: 0.9rem;
+}
+
+input:focus, select:focus, textarea:focus {
+  outline: 2px solid rgba(59, 130, 246, 0.45);
+  border-color: var(--primary);
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.86rem;
+}
+.checkbox-row input { width: auto; }
+
+.inline-control {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.84rem;
+}
+
+/* Auth Overlay */
+.auth-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(6, 10, 20, 0.86);
+  backdrop-filter: blur(8px);
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 520px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 1.75rem;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.auth-header { text-align: center; margin-bottom: 1.1rem; }
+.auth-header h1 { margin: 0 0 0.35rem; font-size: 1.5rem; }
+
+.demo-quickstart {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  background: rgba(99, 102, 241, 0.14);
+  border: 1px solid rgba(99, 102, 241, 0.35);
+  border-radius: 12px;
+  padding: 0.85rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.demo-quickstart p { margin: 0.15rem 0 0; }
+
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--bg-input);
+  padding: 0.25rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  margin-bottom: 1rem;
+}
+
+.seg-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  padding: 0.5rem;
+  border-radius: 7px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.seg-btn.active { background: var(--primary); color: #fff; }
+.auth-footer { margin-top: 0.8rem; text-align: center; }
+
+/* SOS Console Layout */
+.sos-layout {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.sos-hero-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.sos-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1.5rem 0.5rem 0.75rem;
+  text-align: center;
+}
+
+.sos-ring {
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(239, 68, 68, 0.2) 0%, rgba(239, 68, 68, 0.04) 70%);
+  border: 2px solid rgba(239, 68, 68, 0.35);
+  display: grid;
+  place-items: center;
+  transition: transform 0.25s ease;
+}
+
+.sos-ring.active-sos {
+  animation: sosRingPulse 1.6s infinite;
+  border-color: rgba(239, 68, 68, 0.8);
+}
+
+@keyframes sosRingPulse {
+  0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
+  70% { box-shadow: 0 0 0 28px rgba(239, 68, 68, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+
+.sos-button {
+  width: 192px;
+  height: 192px;
+  border-radius: 50%;
+  border: 4px solid rgba(255, 255, 255, 0.22);
+  background: radial-gradient(circle at 35% 30%, #f87171, #dc2626 55%, #991b1b);
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 18px 40px var(--danger-glow), inset 0 2px 6px rgba(255, 255, 255, 0.3);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sos-button:hover { transform: scale(1.03); }
+.sos-button:active { transform: scale(0.96); }
+
+.sos-label {
+  font-size: 3rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1;
+}
+
+.sos-sublabel {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  margin-top: 0.45rem;
+  opacity: 0.92;
+}
+
+.sos-caption {
+  max-width: 440px;
+  margin: 1rem 0 0;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.active-controls {
+  background: rgba(239, 68, 68, 0.09);
+  border: 1px solid rgba(239, 68, 68, 0.32);
+  border-radius: 12px;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.alert-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.meta-box {
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 0.55rem 0.7rem;
+}
+
+.meta-label {
+  display: block;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.sos-footer-bar {
+  border-top: 1px solid var(--border);
+  padding-top: 0.9rem;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.sos-side-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.telemetry-mini-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.stat-tile {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.7rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.stat-label { font-size: 0.74rem; color: var(--text-muted); }
+
+.mini-map-links {
+  margin-top: 0.75rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* Responder & Dispatch Lists */
+.responder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.responder-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.8rem;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.responder-row strong { display: block; font-size: 0.92rem; }
+.responder-row .meta { font-size: 0.77rem; color: var(--text-muted); }
+
+.dispatch-log {
+  max-height: 200px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.dispatch-item {
+  background: var(--bg-input);
+  border-left: 3px solid var(--primary);
+  border-radius: 6px;
+  padding: 0.48rem 0.7rem;
+  font-size: 0.8rem;
+}
+
+/* Tracking & Map View */
+.tracking-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 0.65fr;
+  gap: 1.25rem;
+}
+
+.map-container-wrap {
+  position: relative;
+  height: 440px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #091224;
+}
+
+.leaflet-map, .radar-fallback {
+  width: 100%;
+  height: 100%;
+}
+
+.gps-lost-overlay {
+  position: absolute;
+  bottom: 1rem;
+  left: 1rem;
+  right: 1rem;
+  z-index: 500;
+  background: rgba(127, 29, 29, 0.92);
+  border: 1px solid #ef4444;
+  color: #fee2e2;
+  padding: 0.7rem 0.9rem;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  font-size: 0.84rem;
+}
+
+.map-footer {
+  margin-top: 0.75rem;
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.telemetry-side {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-bottom: 0.8rem;
+}
+
+.kv-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.86rem;
+  border-bottom: 1px dashed rgba(148, 163, 184, 0.16);
+  padding-bottom: 0.3rem;
+}
+
+.battery-visual {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.5rem 0 0.85rem;
+}
+
+.battery-bar-outer {
+  flex: 1;
+  height: 16px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.battery-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #10b981, #34d399);
+  transition: width 0.3s ease, background 0.3s ease;
+}
+
+.battery-bar-fill.low { background: linear-gradient(90deg, #ef4444, #f97316); }
+.battery-bar-fill.med { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+
+.code-block {
+  background: #070d1a;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.85rem;
+  font-size: 0.77rem;
+  color: #93c5fd;
+  overflow-x: auto;
+  max-height: 220px;
+  margin: 0;
+}
+
+.code-block.tall { max-height: 360px; }
+
+/* Contacts */
+.contacts-grid, .responder-grid, .dashboard-grid, .arch-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.contacts-list, .share-links-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.contact-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding: 0.8rem;
+  border-radius: 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+}
+
+.priority-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: rgba(59, 130, 246, 0.16);
+  color: #93c5fd;
+  font-weight: 800;
+  font-size: 0.85rem;
+}
+
+/* KPI & Timeline */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.kpi-card { padding: 1rem 1.15rem; }
+.kpi-label { display: block; font-size: 0.76rem; color: var(--text-muted); margin-bottom: 0.25rem; }
+.kpi-val { font-size: 1.25rem; }
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.timeline-item {
+  padding: 0.65rem 0.85rem;
+  background: var(--bg-input);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  font-size: 0.84rem;
+}
+
+.timeline-item.lvl-danger { border-left-color: var(--danger); }
+.timeline-item.lvl-success { border-left-color: var(--success); }
+.timeline-item.lvl-warn { border-left-color: var(--warn); }
+
+.divider {
+  height: 1px;
+  background: var(--border);
+  margin: 1rem 0;
+}
+
+/* Table */
+.table-wrap { overflow-x: auto; }
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.data-table th, .data-table td {
+  text-align: left;
+  padding: 0.68rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.data-table th {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Toast Stack */
+.toast-stack {
+  position: fixed;
+  top: 74px;
+  right: 1rem;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  max-width: 360px;
+  width: calc(100% - 2rem);
+  pointer-events: none;
+}
+
+.toast {
+  pointer-events: auto;
+  background: #1e293b;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  font-size: 0.84rem;
+  animation: slideIn 0.2s ease;
+}
+
+.toast.toast-danger { border-left-color: var(--danger); }
+.toast.toast-success { border-left-color: var(--success); }
+.toast.toast-warn { border-left-color: var(--warn); }
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateX(18px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+/* Responder Alert Banner */
+.responder-banner {
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  border-radius: 12px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+@media (max-width: 980px) {
+  .sos-layout, .tracking-grid, .contacts-grid, .responder-grid, .dashboard-grid, .arch-grid {
+    grid-template-columns: 1fr;
+  }
+  .alert-meta-grid, .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .grid-2 { grid-template-columns: 1fr; }
+  .container { padding: 1rem; }
+}
+
+</style>
+</head>
+<body>
+  <!-- Mandatory Safety Banner -->
+  <div class="safety-banner" role="banner">
+    <span class="safety-dot"></span>
+    <strong>DEMO INTERFACE:</strong> Simulated alerts only â€” illustrative prototype, not connected to real emergency services (911/112).
+  </div>
+
+  <!-- Top Navigation Header -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand" id="brandHomeBtn" title="SafeConnect Home">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <path d="M12 8v4m0 4h.01" />
+          </svg>
+        </div>
+        <div>
+          <span class="brand-name">SafeConnect</span>
+          <span class="brand-sub">Emergency Coordination</span>
+        </div>
+      </div>
+
+      <div id="globalStatusPill" class="status-pill status-ready">
+        <span class="pulse-dot"></span>
+        <span id="globalStatusText">System Ready</span>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" id="mainNav" aria-label="Primary modules">
+      <button class="nav-tab active" data-view="sos">SOS Console</button>
+      <button class="nav-tab" data-view="tracking">Live GPS &amp; Battery</button>
+      <button class="nav-tab" data-view="contacts">Trusted Contacts</button>
+      <button class="nav-tab" data-view="responder">
+        Responder Portal
+        <span id="responderBadge" class="tab-badge hidden">1</span>
+      </button>
+      <button class="nav-tab" data-view="dashboard">Dashboard &amp; Escalation</button>
+      <button class="nav-tab" data-view="architecture">Profile &amp; System</button>
+    </nav>
+
+    <div class="topbar-right">
+      <div class="engine-indicator" id="engineIndicator" title="Escalation engine mode">
+        <span class="engine-dot"></span>
+        <span id="engineModeLabel">Local Engine</span>
+      </div>
+      <div id="userChip" class="user-chip hidden">
+        <span id="userAvatar" class="avatar">AS</span>
+        <span id="userNameShort" class="user-name-short">User</span>
+        <button id="logoutBtn" class="btn btn-ghost btn-xs" title="Sign out">Sign out</button>
+      </div>
+      <button id="openAuthBtn" class="btn btn-primary btn-sm">Sign In</button>
+    </div>
+  </header>
+
+  <!-- Toast / Simulated Push Notification Stack -->
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <!-- Authentication View (Shown when signed out or modal requested) -->
+  <section id="authOverlay" class="auth-overlay hidden" aria-label="Authentication">
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="brand-icon large">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <path d="M12 8v4m0 4h.01" />
+          </svg>
+        </div>
+        <h1>Welcome to SafeConnect</h1>
+        <p class="muted">Sign in or create an emergency profile to enable one-tap SOS alerts, live telemetry, and automated contact escalation.</p>
+      </div>
+
+      <div class="demo-quickstart">
+        <div>
+          <strong>Instant Prototype Demo</strong>
+          <p class="muted small">Loads demo user <em>Aarav Sharma</em> + 3 prioritized trusted contacts (Mom, Priya, Rohan).</p>
+        </div>
+        <button id="demoLoginBtn" class="btn btn-accent">Demo Quick-Login</button>
+      </div>
+
+      <div class="segmented" role="tablist">
+        <button class="seg-btn active" id="tabSignIn" data-auth-tab="signin">Sign In</button>
+        <button class="seg-btn" id="tabSignUp" data-auth-tab="signup">Create Account</button>
+      </div>
+
+      <!-- Sign In Form -->
+      <form id="signInForm" class="auth-form">
+        <div class="field">
+          <label for="loginEmail">Email Address</label>
+          <input type="email" id="loginEmail" required placeholder="aarav@safeconnect.demo" value="aarav@safeconnect.demo" />
+        </div>
+        <div class="field">
+          <label for="loginPassword">Password</label>
+          <input type="password" id="loginPassword" required placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢" value="demo1234" />
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Sign In to SafeConnect</button>
+      </form>
+
+      <!-- Sign Up Form -->
+      <form id="signUpForm" class="auth-form hidden">
+        <div class="grid-2">
+          <div class="field">
+            <label for="regName">Full Name</label>
+            <input type="text" id="regName" required placeholder="Aarav Sharma" />
+          </div>
+          <div class="field">
+            <label for="regPhone">Phone Number</label>
+            <input type="tel" id="regPhone" required placeholder="+91 98765 43210" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="regEmail">Email</label>
+            <input type="email" id="regEmail" required placeholder="you@example.com" />
+          </div>
+          <div class="field">
+            <label for="regPassword">Password</label>
+            <input type="password" id="regPassword" required minlength="4" placeholder="Create password" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="regBlood">Blood Group / Medical Tag</label>
+            <input type="text" id="regBlood" placeholder="O+ | No known allergies" />
+          </div>
+          <div class="field">
+            <label for="regTimeout">Escalation Timeout (sec)</label>
+            <select id="regTimeout">
+              <option value="15">15s (Fast Demo)</option>
+              <option value="30" selected>30s (Recommended Demo)</option>
+              <option value="60">60s (Standard)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="regNotes">Emergency Instructions</label>
+          <textarea id="regNotes" rows="2" placeholder="Important medical or safety notes for responders..."></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Create Account &amp; Continue</button>
+      </form>
+
+      <div class="auth-footer">
+        <button id="closeAuthOverlayBtn" class="btn btn-ghost btn-sm hidden">Return to App</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Workspace -->
+  <main class="container">
+    <!-- VIEW 1: SOS CONSOLE (Module 2 + Live Summary) -->
+    <section id="view-sos" class="view active">
+      <div class="sos-layout">
+        <!-- Left: Primary SOS Trigger Panel -->
+        <div class="card sos-hero-card">
+          <div class="card-header">
+            <div>
+              <h2>Emergency SOS Activation</h2>
+              <p class="muted small">One-tap distress trigger with instant telemetry &amp; tiered escalation</p>
+            </div>
+            <span id="sosAlertIdBadge" class="mono-badge">NO ACTIVE ALERT</span>
+          </div>
+
+          <div class="sos-center">
+            <div class="sos-ring" id="sosRing">
+              <button id="sosTriggerBtn" class="sos-button" aria-label="Trigger Emergency SOS">
+                <span class="sos-label">SOS</span>
+                <span class="sos-sublabel" id="sosBtnSub">TAP FOR EMERGENCY</span>
+              </button>
+            </div>
+            <p class="sos-caption" id="sosCaption">
+              Pressing SOS creates a simulated emergency event, streams GPS &amp; battery telemetry, and notifies Priority 1 contacts immediately.
+            </p>
+          </div>
+
+          <!-- Active Alert Controls -->
+          <div id="activeAlertControls" class="active-controls hidden">
+            <div class="alert-meta-grid">
+              <div class="meta-box">
+                <span class="meta-label">Alert ID</span>
+                <strong id="activeAlertId" class="mono">SC-1024</strong>
+              </div>
+              <div class="meta-box">
+                <span class="meta-label">Triggered At</span>
+                <strong id="activeAlertTime" class="mono">--:--:--</strong>
+              </div>
+              <div class="meta-box">
+                <span class="meta-label">Current Tier</span>
+                <strong id="activeAlertTier">Priority 1</strong>
+              </div>
+              <div class="meta-box">
+                <span class="meta-label">Next Escalation</span>
+                <strong id="activeEscalationTimer" class="mono text-warn">30s</strong>
+              </div>
+            </div>
+
+            <div class="action-row">
+              <button id="resolveAlertBtn" class="btn btn-success">Mark Safe / Resolve Alert</button>
+              <button id="cancelAlertBtn" class="btn btn-outline-danger">Cancel False Alarm</button>
+              <button id="forceEscalateBtn" class="btn btn-secondary" title="Demo helper: jump straight to next tier">Simulate Timeout (+Next Tier)</button>
+            </div>
+          </div>
+
+          <!-- Settings quick bar -->
+          <div class="sos-footer-bar">
+            <div class="inline-control">
+              <label for="sosTimeoutSelect">Escalation Timeout:</label>
+              <select id="sosTimeoutSelect">
+                <option value="10">10 seconds (Quick Test)</option>
+                <option value="30" selected>30 seconds (Demo MVP)</option>
+                <option value="60">60 seconds (Standard)</option>
+                <option value="120">120 seconds</option>
+              </select>
+            </div>
+            <div class="inline-control">
+              <label for="telemetryModeToggle">Telemetry Mode:</label>
+              <select id="telemetryModeToggle">
+                <option value="simulation" selected>Simulation Mode (Demo Coords)</option>
+                <option value="live">Live Device Mode (Browser APIs)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Live Status Snapshot -->
+        <div class="sos-side-stack">
+          <!-- Telemetry Snapshot Card -->
+          <div class="card">
+            <div class="card-header">
+              <h3>Live GPS &amp; Battery Snapshot</h3>
+              <button class="btn btn-ghost btn-xs" data-goto="tracking">Open Full Map â†’</button>
+            </div>
+            <div class="telemetry-mini-grid">
+              <div class="stat-tile">
+                <span class="stat-label">Coordinates</span>
+                <strong id="miniCoords" class="mono">15.3647, 75.1240</strong>
+                <span id="miniAccuracy" class="muted small">Accuracy: Â±12 m (Sim)</span>
+              </div>
+              <div class="stat-tile">
+                <span class="stat-label">Battery Status</span>
+                <strong id="miniBattery">78%</strong>
+                <span id="miniCharging" class="muted small">Discharging</span>
+              </div>
+            </div>
+            <div class="mini-map-links">
+              <span id="miniLastUpdate" class="muted small">Last updated: Just now</span>
+              <a id="miniGoogleMapsLink" href="https://maps.google.com/?q=15.3647,75.1240" target="_blank" rel="noopener noreferrer" class="link-btn">Open Google Maps â†—</a>
+            </div>
+          </div>
+
+          <!-- Responder Summary Card -->
+          <div class="card">
+            <div class="card-header">
+              <h3>Responder Status</h3>
+              <button class="btn btn-ghost btn-xs" data-goto="responder">Simulate Responder â†’</button>
+            </div>
+            <div id="miniResponderList" class="responder-list compact"></div>
+          </div>
+
+          <!-- Recent Notifications Log -->
+          <div class="card">
+            <div class="card-header">
+              <h3>Dispatch Log (Simulated Push / SMS)</h3>
+              <span id="dispatchCountBadge" class="badge">0 sent</span>
+            </div>
+            <div id="miniDispatchLog" class="dispatch-log">
+              <p class="muted small">No emergency notifications dispatched yet.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: LIVE GPS & BATTERY TRACKING (Module 3) -->
+    <section id="view-tracking" class="view">
+      <div class="page-head">
+        <div>
+          <h2>Live GPS &amp; Battery Telemetry</h2>
+          <p class="muted">Real browser Geolocation/Battery APIs with Simulation Mode and resilience controls</p>
+        </div>
+        <div class="btn-group">
+          <button id="btnModeSim" class="btn btn-sm btn-primary">Simulation Mode</button>
+          <button id="btnModeLive" class="btn btn-sm btn-secondary">Live Device Mode</button>
+          <button id="btnSimulateGpsLoss" class="btn btn-sm btn-outline-warn">Toggle GPS Loss</button>
+          <button id="btnSimulateLowBattery" class="btn btn-sm btn-outline-danger">Drop Battery (12%)</button>
+        </div>
+      </div>
+
+      <div class="tracking-grid">
+        <!-- Map Panel -->
+        <div class="card map-card">
+          <div class="card-header">
+            <div>
+              <h3>Live Location Map</h3>
+              <span id="mapModeDesc" class="muted small">Interactive OpenStreetMap / Tactical Radar View</span>
+            </div>
+            <a id="fullGoogleMapsLink" href="https://maps.google.com/?q=15.3647,75.1240" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">
+              Google Maps Link â†—
+            </a>
+          </div>
+          <div class="map-container-wrap">
+            <div id="leafletMap" class="leaflet-map"></div>
+            <div id="radarFallback" class="radar-fallback hidden"></div>
+            <div id="gpsLostOverlay" class="gps-lost-overlay hidden">
+              <strong>GPS Signal Lost / Stale</strong>
+              <span>Showing last known coordinates. Retrying satellite/network lock...</span>
+            </div>
+          </div>
+          <div class="map-footer">
+            <span>Trail points recorded: <strong id="trailCount">0</strong></span>
+            <span>Last received: <strong id="lastTelemetryAge">Just now</strong></span>
+          </div>
+        </div>
+
+        <!-- Telemetry Details & JSON Stream -->
+        <div class="telemetry-side">
+          <div class="card">
+            <h3>LocationCard</h3>
+            <div class="kv-list">
+              <div class="kv-row"><span>Latitude</span><strong id="telLat" class="mono">15.3647</strong></div>
+              <div class="kv-row"><span>Longitude</span><strong id="telLng" class="mono">75.1240</strong></div>
+              <div class="kv-row"><span>Accuracy</span><strong id="telAcc" class="mono">Â±12 m</strong></div>
+              <div class="kv-row"><span>Source</span><strong id="telSource">Simulation Stream</strong></div>
+              <div class="kv-row"><span>Updated</span><strong id="telLocTime" class="mono">--</strong></div>
+            </div>
+            <button id="pingLocationBtn" class="btn btn-secondary btn-full btn-sm">Force Telemetry Refresh</button>
+          </div>
+
+          <div class="card">
+            <h3>BatteryCard</h3>
+            <div class="battery-visual">
+              <div class="battery-bar-outer">
+                <div id="batteryBarFill" class="battery-bar-fill" style="width: 78%;"></div>
+              </div>
+              <strong id="telBatPct" class="battery-pct">78%</strong>
+            </div>
+            <div class="kv-list">
+              <div class="kv-row"><span>Charging Status</span><strong id="telCharging">Not Charging</strong></div>
+              <div class="kv-row"><span>Power Warning</span><strong id="telPowerWarn">Normal</strong></div>
+              <div class="kv-row"><span>Updated</span><strong id="telBatTime" class="mono">--</strong></div>
+            </div>
+            <div class="btn-group mt-sm">
+              <button id="toggleChargeSimBtn" class="btn btn-ghost btn-xs">Toggle Charging (Sim)</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Live JSON Payload</h3>
+              <span class="mono-badge">location_updates</span>
+            </div>
+            <pre id="telemetryJsonPreview" class="code-block"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: TRUSTED CONTACTS MANAGEMENT (Module 4) -->
+    <section id="view-contacts" class="view">
+      <div class="page-head">
+        <div>
+          <h2>Trusted Contacts &amp; Permissions</h2>
+          <p class="muted">Manage escalation priority (1 â†’ 2 â†’ 3) and location-viewing authorization</p>
+        </div>
+      </div>
+
+      <div class="contacts-grid">
+        <div class="card">
+          <h3>Add / Edit Trusted Contact</h3>
+          <form id="contactForm" class="stack-form">
+            <input type="hidden" id="contactEditId" />
+            <div class="field">
+              <label for="contactName">Full Name</label>
+              <input type="text" id="contactName" required placeholder="e.g. Mom / Priya / Rohan" />
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="contactRelation">Relationship</label>
+                <select id="contactRelation">
+                  <option value="Family member">Family member</option>
+                  <option value="Friend">Friend</option>
+                  <option value="Emergency contact">Emergency contact</option>
+                  <option value="Colleague">Colleague</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="contactPriority">Escalation Priority</label>
+                <select id="contactPriority">
+                  <option value="1">Priority 1 (Immediate - 0s)</option>
+                  <option value="2">Priority 2 (1st Escalation)</option>
+                  <option value="3">Priority 3 (2nd Escalation)</option>
+                  <option value="4">Priority 4 (Backup)</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="contactChannel">Phone Number or Email</label>
+              <input type="text" id="contactChannel" required placeholder="+91 98200 11223 or mom@example.com" />
+            </div>
+            <div class="checkbox-row">
+              <input type="checkbox" id="contactAuthorized" checked />
+              <label for="contactAuthorized">Authorize push/SMS alerts &amp; live GPS location access</label>
+            </div>
+            <div class="action-row">
+              <button type="submit" class="btn btn-primary" id="saveContactBtn">Save Contact</button>
+              <button type="button" class="btn btn-ghost hidden" id="cancelEditContactBtn">Cancel Edit</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Authorized Contact Roster</h3>
+            <span id="contactsCountBadge" class="badge">0 contacts</span>
+          </div>
+          <p class="muted small mb-md">Only contacts marked <strong>Authorized</strong> can view shared live GPS coordinates or acknowledge an SOS alert.</p>
+          <div id="contactsTableWrap" class="contacts-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: RESPONDER ACKNOWLEDGMENT PORTAL (Module 5) -->
+    <section id="view-responder" class="view">
+      <div class="page-head">
+        <div>
+          <h2>Responder Acknowledgment Portal</h2>
+          <p class="muted">Simulates what a trusted contact sees when opening their emergency notification link</p>
+        </div>
+        <div class="inline-control">
+          <label for="responderActorSelect">Viewing As Contact:</label>
+          <select id="responderActorSelect"></select>
+        </div>
+      </div>
+
+      <div class="responder-grid">
+        <div class="card" id="responderCard">
+          <div id="responderContent"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Access Control &amp; Multi-Tab Demo</h3>
+            <span class="mono-badge">Authorized Gate</span>
+          </div>
+          <p class="muted small">
+            Each authorized contact receives a unique token link. If you open a link in another browser tab, clicking <strong>"I'm Responding"</strong> syncs immediately back to the main dashboard via <code>BroadcastChannel</code> (or Supabase Realtime when connected).
+          </p>
+          <div id="responderShareLinks" class="share-links-list"></div>
+
+          <div class="divider"></div>
+          <h4>Test Unauthorized Access Guard</h4>
+          <p class="muted small">Verify that an unauthorized person or revoked contact cannot view live GPS coordinates.</p>
+          <button id="testUnauthorizedBtn" class="btn btn-outline-warn btn-sm">Simulate Unauthorized Viewer</button>
+          <div id="unauthorizedTestResult" class="mt-sm"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 5: EMERGENCY DASHBOARD & ESCALATION (Modules 5 & 6) -->
+    <section id="view-dashboard" class="view">
+      <div class="page-head">
+        <div>
+          <h2>Emergency Response &amp; Escalation Dashboard</h2>
+          <p class="muted">Real-time responder matrix, automated timeout escalation engine, and historical audit trail</p>
+        </div>
+        <div class="inline-control">
+          <label for="stoppingPolicySelect">Escalation Stopping Policy:</label>
+          <select id="stoppingPolicySelect">
+            <option value="any" selected>Stop when ANY contact acknowledges</option>
+            <option value="priority1">Continue until Priority 1 acknowledges</option>
+            <option value="manual">Escalate all tiers unless manually resolved</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Summary KPI Strip -->
+      <div class="kpi-grid">
+        <div class="card kpi-card">
+          <span class="kpi-label">Active Alert ID</span>
+          <strong id="dashAlertId" class="kpi-val mono">â€”</strong>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Alert Status</span>
+          <strong id="dashStatus" class="kpi-val">System Ready</strong>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Escalation Stage</span>
+          <strong id="dashStage" class="kpi-val">Idle</strong>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Total Historical Alerts</span>
+          <strong id="dashTotalAlerts" class="kpi-val">0</strong>
+        </div>
+      </div>
+
+      <div class="dashboard-grid">
+        <!-- Responder Matrix -->
+        <div class="card">
+          <div class="card-header">
+            <h3>Responder Status Matrix</h3>
+            <span id="dashMatrixSub" class="muted small">Per-contact notification &amp; ack state</span>
+          </div>
+          <div id="dashResponderMatrix" class="responder-list"></div>
+        </div>
+
+        <!-- Escalation Timeline -->
+        <div class="card">
+          <div class="card-header">
+            <h3>Escalation &amp; Event Timeline</h3>
+            <span class="mono-badge">escalation_logs</span>
+          </div>
+          <div id="escalationTimeline" class="timeline"></div>
+        </div>
+      </div>
+
+      <!-- Historical Alerts Table -->
+      <div class="card mt-lg">
+        <div class="card-header">
+          <h3>Emergency Response History</h3>
+          <button id="clearHistoryBtn" class="btn btn-ghost btn-xs">Clear History</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Alert ID</th>
+                <th>Status</th>
+                <th>Created At</th>
+                <th>Location</th>
+                <th>Battery</th>
+                <th>Responded By</th>
+                <th>Escalation Peak</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 6: PROFILE, SUPABASE CONNECTOR & ARCHITECTURE (Module 1 + Tech Stack) -->
+    <section id="view-architecture" class="view">
+      <div class="page-head">
+        <div>
+          <h2>User Profile, Backend Connector &amp; Architecture</h2>
+          <p class="muted">Manage emergency profile, optionally connect Node.js / Supabase, and inspect database tables</p>
+        </div>
+      </div>
+
+      <div class="arch-grid">
+        <!-- Profile Card -->
+        <div class="card">
+          <h3>Module 1: User Profile &amp; Medical Info</h3>
+          <form id="profileForm" class="stack-form">
+            <div class="grid-2">
+              <div class="field">
+                <label for="profName">Full Name</label>
+                <input type="text" id="profName" required />
+              </div>
+              <div class="field">
+                <label for="profPhone">Phone</label>
+                <input type="tel" id="profPhone" required />
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="profEmail">Email</label>
+                <input type="email" id="profEmail" required />
+              </div>
+              <div class="field">
+                <label for="profBlood">Blood Group / Allergies</label>
+                <input type="text" id="profBlood" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="profNotes">Emergency Instructions</label>
+              <textarea id="profNotes" rows="2"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">Update Profile</button>
+          </form>
+        </div>
+
+        <!-- Optional Backend / Supabase Connector -->
+        <div class="card">
+          <h3>Backend &amp; Supabase Integration (Optional)</h3>
+          <p class="muted small">
+            Runs out-of-the-box in local browser mode. To sync with the included <code>backend/server.js</code> or your Supabase project, enter endpoints below:
+          </p>
+          <form id="connectorForm" class="stack-form">
+            <div class="field">
+              <label for="cfgBackendUrl">Node.js Backend URL (optional)</label>
+              <input type="url" id="cfgBackendUrl" placeholder="http://localhost:4000" />
+            </div>
+            <div class="field">
+              <label for="cfgSupabaseUrl">Supabase Project URL (optional)</label>
+              <input type="url" id="cfgSupabaseUrl" placeholder="https://xyzcompany.supabase.co" />
+            </div>
+            <div class="field">
+              <label for="cfgSupabaseKey">Supabase Anon Key (optional)</label>
+              <input type="password" id="cfgSupabaseKey" placeholder="eyJ..." />
+            </div>
+            <div class="action-row">
+              <button type="submit" class="btn btn-secondary btn-sm">Save &amp; Test Connection</button>
+              <button type="button" id="resetDemoDataBtn" class="btn btn-outline-danger btn-sm">Reset All Demo Data</button>
+            </div>
+            <div id="connectorStatusMsg" class="small muted"></div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Database Tables Live Inspector -->
+      <div class="card mt-lg">
+        <div class="card-header">
+          <div>
+            <h3>Live Database Schema Inspector (5+ Core Tables)</h3>
+            <span class="muted small">Inspect real-time records across <code>users</code>, <code>trusted_contacts</code>, <code>emergency_alerts</code>, <code>location_updates</code>, <code>battery_updates</code>, <code>acknowledgments</code>, and <code>escalation_logs</code></span>
+          </div>
+          <select id="dbInspectorSelect">
+            <option value="emergency_alerts">emergency_alerts</option>
+            <option value="trusted_contacts">trusted_contacts</option>
+            <option value="location_updates">location_updates</option>
+            <option value="battery_updates">battery_updates</option>
+            <option value="acknowledgments">acknowledgments</option>
+            <option value="escalation_logs">escalation_logs</option>
+            <option value="users">users</option>
+          </select>
+        </div>
+        <pre id="dbInspectorJson" class="code-block tall"></pre>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+/* === config.js === */
+window.SafeConnectConfig = {
+  STORAGE_KEY: 'safeconnect_db_v1',
+  CHANNEL_NAME: 'safeconnect_realtime_sync',
+  DEFAULT_COORDS: {
+    latitude: 15.3647,
+    longitude: 75.1240,
+    accuracy: 12
+  },
+  DEFAULT_DEMO_USER: {
+    user_id: 'USER-01',
+    name: 'Aarav Sharma',
+    email: 'aarav@safeconnect.demo',
+    password_hash: 'demo1234',
+    phone: '+91 98765 43210',
+    blood_group: 'O+ | No known allergies',
+    emergency_notes: 'Travelling solo. Contact Mom first if unreachable.',
+    default_timeout_seconds: 30,
+    created_at: '2026-12-12T10:00:00.000Z'
+  },
+  DEFAULT_CONTACTS: [
+    {
+      contact_id: 'CTC-101',
+      user_id: 'USER-01',
+      name: 'Mom (Kavita Sharma)',
+      relationship: 'Family member',
+      channel: '+91 98200 11223',
+      priority: 1,
+      authorized: true,
+      access_token: 'tok-mom-9182'
+    },
+    {
+      contact_id: 'CTC-102',
+      user_id: 'USER-01',
+      name: 'Priya (Friend)',
+      relationship: 'Friend',
+      channel: 'priya.nair@example.com',
+      priority: 2,
+      authorized: true,
+      access_token: 'tok-priya-4410'
+    },
+    {
+      contact_id: 'CTC-103',
+      user_id: 'USER-01',
+      name: 'Rohan (Brother)',
+      relationship: 'Emergency contact',
+      channel: '+91 98111 77889',
+      priority: 3,
+      authorized: true,
+      access_token: 'tok-rohan-7731'
+    }
+  ]
+};
+
+
+/* === store.js === */
+(function () {
+  const { STORAGE_KEY, CHANNEL_NAME, DEFAULT_DEMO_USER, DEFAULT_CONTACTS, DEFAULT_COORDS } = window.SafeConnectConfig;
+
+  const listeners = new Set();
+  const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(CHANNEL_NAME) : null;
+
+  function createInitialState() {
+    return {
+      sessionUserId: null,
+      nextAlertSeq: 1024,
+      settings: {
+        telemetryMode: 'simulation',
+        timeoutSeconds: 30,
+        stoppingPolicy: 'any',
+        backendUrl: '',
+        supabaseUrl: '',
+        supabaseKey: ''
+      },
+      telemetry: {
+        latitude: DEFAULT_COORDS.latitude,
+        longitude: DEFAULT_COORDS.longitude,
+        accuracy: DEFAULT_COORDS.accuracy,
+        battery: 78,
+        charging: false,
+        gpsLost: false,
+        source: 'simulation',
+        timestamp: new Date().toISOString(),
+        trail: [{ latitude: DEFAULT_COORDS.latitude, longitude: DEFAULT_COORDS.longitude }]
+      },
+      dispatchLog: [],
+      tables: {
+        users: [{ ...DEFAULT_DEMO_USER }],
+        trusted_contacts: DEFAULT_CONTACTS.map((c) => ({ ...c })),
+        emergency_alerts: [],
+        location_updates: [],
+        battery_updates: [],
+        acknowledgments: [],
+        escalation_logs: []
+      }
+    };
+  }
+
+  let state = loadState();
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return createInitialState();
+      const parsed = JSON.parse(raw);
+      if (!parsed || !parsed.tables) return createInitialState();
+      return parsed;
+    } catch (err) {
+      console.warn('Failed to load SafeConnect state, resetting:', err);
+      return createInitialState();
+    }
+  }
+
+  function persist(broadcast = true) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (broadcast && channel) {
+        channel.postMessage({ type: 'STATE_UPDATED', ts: Date.now() });
+      }
+    } catch (err) {
+      console.warn('Persistence failed:', err);
+    }
+  }
+
+  function notify() {
+    listeners.forEach((fn) => {
+      try {
+        fn(state);
+      } catch (err) {
+        console.error('Store subscriber error:', err);
+      }
+    });
+  }
+
+  if (channel) {
+    channel.onmessage = (ev) => {
+      if (ev.data && ev.data.type === 'STATE_UPDATED') {
+        state = loadState();
+        notify();
+      }
+    };
+  }
+
+  window.addEventListener('storage', (ev) => {
+    if (ev.key === STORAGE_KEY) {
+      state = loadState();
+      notify();
+    }
+  });
+
+  async function syncRemote(endpoint, method, body) {
+    const backendUrl = (state.settings.backendUrl || '').trim().replace(/\/$/, '');
+    if (!backendUrl) return null;
+    try {
+      const res = await fetch(`${backendUrl}${endpoint}`, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: body ? JSON.stringify(body) : undefined
+      });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  }
+
+  async function syncSupabaseInsert(table, row) {
+    const url = (state.settings.supabaseUrl || '').trim().replace(/\/$/, '');
+    const key = (state.settings.supabaseKey || '').trim();
+    if (!url || !key) return;
+    try {
+      await fetch(`${url}/rest/v1/${table}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: key,
+          Authorization: `Bearer ${key}`,
+          Prefer: 'return=minimal'
+        },
+        body: JSON.stringify(row)
+      });
+    } catch {
+      // Optional sync failure never blocks emergency UI
+    }
+  }
+
+  window.SafeConnectStore = {
+    getState: () => state,
+    subscribe: (fn) => {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    mutate: (mutator, { broadcast = true } = {}) => {
+      mutator(state);
+      persist(broadcast);
+      notify();
+    },
+    resetAll: () => {
+      state = createInitialState();
+      state.sessionUserId = DEFAULT_DEMO_USER.user_id;
+      persist(true);
+      notify();
+    },
+    getCurrentUser: () => {
+      if (!state.sessionUserId) return null;
+      return state.tables.users.find((u) => u.user_id === state.sessionUserId) || null;
+    },
+    getUserContacts: (userId = state.sessionUserId) => {
+      return state.tables.trusted_contacts
+        .filter((c) => c.user_id === userId)
+        .sort((a, b) => a.priority - b.priority);
+    },
+    getActiveAlert: () => {
+      return state.tables.emergency_alerts.find(
+        (a) => a.status === 'active' || a.status === 'acknowledged'
+      ) || null;
+    },
+    syncRemote,
+    syncSupabaseInsert
+  };
+})();
+
+
+/* === telemetry.js === */
+(function () {
+  const Store = window.SafeConnectStore;
+
+  let simTimer = null;
+  let geoWatchId = null;
+  let batteryRef = null;
+
+  function recordTelemetryUpdate({ latitude, longitude, accuracy, battery, charging, source }) {
+    const now = new Date().toISOString();
+    const activeAlert = Store.getActiveAlert();
+
+    Store.mutate((s) => {
+      if (typeof latitude === 'number' && typeof longitude === 'number' && !s.telemetry.gpsLost) {
+        s.telemetry.latitude = Number(latitude.toFixed(6));
+        s.telemetry.longitude = Number(longitude.toFixed(6));
+        s.telemetry.accuracy = Math.round(accuracy || 10);
+
+        const lastPoint = s.telemetry.trail[s.telemetry.trail.length - 1];
+        if (!lastPoint || Math.abs(lastPoint.latitude - s.telemetry.latitude) > 0.00003 || Math.abs(lastPoint.longitude - s.telemetry.longitude) > 0.00003) {
+          s.telemetry.trail.push({ latitude: s.telemetry.latitude, longitude: s.telemetry.longitude });
+          if (s.telemetry.trail.length > 40) s.telemetry.trail.shift();
+        }
+      }
+
+      if (typeof battery === 'number') {
+        s.telemetry.battery = Math.max(0, Math.min(100, Math.round(battery)));
+      }
+      if (typeof charging === 'boolean') {
+        s.telemetry.charging = charging;
+      }
+      if (source) {
+        s.telemetry.source = source;
+      }
+      s.telemetry.timestamp = now;
+
+      if (activeAlert) {
+        if (!s.telemetry.gpsLost) {
+          const locRow = {
+            id: `LOC-${Date.now()}-${Math.floor(Math.random() * 900 + 100)}`,
+            alert_id: activeAlert.alert_id,
+            latitude: s.telemetry.latitude,
+            longitude: s.telemetry.longitude,
+            accuracy: s.telemetry.accuracy,
+            recorded_at: now
+          };
+          s.tables.location_updates.unshift(locRow);
+          if (s.tables.location_updates.length > 100) s.tables.location_updates.pop();
+          activeAlert.latitude = s.telemetry.latitude;
+          activeAlert.longitude = s.telemetry.longitude;
+          Store.syncSupabaseInsert('location_updates', locRow);
+        }
+
+        const batRow = {
+          id: `BAT-${Date.now()}-${Math.floor(Math.random() * 900 + 100)}`,
+          alert_id: activeAlert.alert_id,
+          battery_percentage: s.telemetry.battery,
+          charging: s.telemetry.charging,
+          recorded_at: now
+        };
+        s.tables.battery_updates.unshift(batRow);
+        if (s.tables.battery_updates.length > 100) s.tables.battery_updates.pop();
+        activeAlert.battery = s.telemetry.battery;
+        Store.syncSupabaseInsert('battery_updates', batRow);
+      }
+    });
+  }
+
+  function startSimulationLoop() {
+    stopWatchers();
+    simTimer = setInterval(() => {
+      const s = Store.getState();
+      if (s.settings.telemetryMode !== 'simulation') return;
+
+      const activeAlert = Store.getActiveAlert();
+      const stepScale = activeAlert ? 0.00035 : 0.00008;
+      const newLat = s.telemetry.latitude + (Math.random() - 0.42) * stepScale;
+      const newLng = s.telemetry.longitude + (Math.random() - 0.42) * stepScale;
+
+      let nextBattery = s.telemetry.battery;
+      if (s.telemetry.charging) {
+        nextBattery = Math.min(100, nextBattery + (Math.random() > 0.5 ? 1 : 0));
+      } else if (activeAlert && Math.random() > 0.65) {
+        nextBattery = Math.max(1, nextBattery - 1);
+      }
+
+      recordTelemetryUpdate({
+        latitude: newLat,
+        longitude: newLng,
+        accuracy: 8 + Math.floor(Math.random() * 14),
+        battery: nextBattery,
+        charging: s.telemetry.charging,
+        source: 'simulation'
+      });
+    }, 3500);
+  }
+
+  function startLiveDeviceWatch(onNotice) {
+    stopWatchers();
+
+    if ('geolocation' in navigator) {
+      geoWatchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          recordTelemetryUpdate({
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+            accuracy: pos.coords.accuracy,
+            source: 'live-gps'
+          });
+        },
+        (err) => {
+          if (onNotice) {
+            onNotice(`Live GPS unavailable (${err.message}). Keeping last coordinates.`, 'warn');
+          }
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
+      );
+    } else if (onNotice) {
+      onNotice('Browser Geolocation API not supported in this browser.', 'warn');
+    }
+
+    if ('getBattery' in navigator) {
+      navigator.getBattery().then((bat) => {
+        batteryRef = bat;
+        const pushBat = () => {
+          recordTelemetryUpdate({
+            battery: bat.level * 100,
+            charging: bat.charging,
+            source: 'live-device'
+          });
+        };
+        pushBat();
+        bat.onlevelchange = pushBat;
+        bat.onchargingchange = pushBat;
+      }).catch(() => {});
+    } else if (onNotice) {
+      onNotice('Web Battery API is restricted by this browser; battery value retains simulation fallback.', 'warn');
+    }
+  }
+
+  function stopWatchers() {
+    if (simTimer) {
+      clearInterval(simTimer);
+      simTimer = null;
+    }
+    if (geoWatchId !== null && 'geolocation' in navigator) {
+      navigator.geolocation.clearWatch(geoWatchId);
+      geoWatchId = null;
+    }
+    if (batteryRef) {
+      batteryRef.onlevelchange = null;
+      batteryRef.onchargingchange = null;
+      batteryRef = null;
+    }
+  }
+
+  function setMode(mode, onNotice) {
+    Store.mutate((s) => {
+      s.settings.telemetryMode = mode;
+      s.telemetry.source = mode === 'live' ? 'live-gps' : 'simulation';
+    });
+    if (mode === 'live') {
+      startLiveDeviceWatch(onNotice);
+    } else {
+      startSimulationLoop();
+    }
+  }
+
+  function forceRefresh(onNotice) {
+    const s = Store.getState();
+    if (s.settings.telemetryMode === 'live' && 'geolocation' in navigator) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          recordTelemetryUpdate({
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+            accuracy: pos.coords.accuracy,
+            source: 'live-gps'
+          });
+          if (onNotice) onNotice('Live GPS coordinate refreshed.', 'success');
+        },
+        (err) => {
+          if (onNotice) onNotice(`Live GPS refresh failed: ${err.message}`, 'warn');
+        }
+      );
+    } else {
+      recordTelemetryUpdate({
+        latitude: s.telemetry.latitude + (Math.random() - 0.5) * 0.0005,
+        longitude: s.telemetry.longitude + (Math.random() - 0.5) * 0.0005,
+        accuracy: 10 + Math.floor(Math.random() * 8),
+        source: 'simulation'
+      });
+      if (onNotice) onNotice('Simulated telemetry ping recorded.', 'success');
+    }
+  }
+
+  window.SafeConnectTelemetry = {
+    init: (onNotice) => {
+      const mode = Store.getState().settings.telemetryMode;
+      setMode(mode, onNotice);
+    },
+    setMode,
+    forceRefresh,
+    recordTelemetryUpdate
+  };
+})();
+
+
+/* === escalation.js === */
+(function () {
+  const Store = window.SafeConnectStore;
+
+  let escalationInterval = null;
+  let onToastCallback = null;
+
+  function addLogEntry(s, alertId, eventType, message, level = 'info') {
+    const entry = {
+      log_id: `LOG-${Date.now()}-${Math.floor(Math.random() * 900 + 100)}`,
+      alert_id: alertId,
+      event_type: eventType,
+      message,
+      level,
+      created_at: new Date().toISOString()
+    };
+    s.tables.escalation_logs.unshift(entry);
+    if (s.tables.escalation_logs.length > 150) s.tables.escalation_logs.pop();
+    Store.syncSupabaseInsert('escalation_logs', entry);
+  }
+
+  function dispatchBrowserNotification(title, body) {
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      try {
+        new Notification(title, { body });
+      } catch {
+        // Ignore browser notification restrictions
+      }
+    }
+  }
+
+  function notifyContactsForTier(s, alert, tierPriority) {
+    const authorizedContacts = s.tables.trusted_contacts
+      .filter((c) => c.user_id === alert.user_id && c.authorized && Number(c.priority) === Number(tierPriority));
+
+    if (authorizedContacts.length === 0) return [];
+
+    const newlyNotified = [];
+    const now = new Date().toISOString();
+
+    authorizedContacts.forEach((contact) => {
+      const ackRecord = s.tables.acknowledgments.find(
+        (a) => a.alert_id === alert.alert_id && a.contact_id === contact.contact_id
+      );
+
+      // Duplicate prevention: never re-notify an already notified or acknowledged contact
+      if (ackRecord && ackRecord.notified_at) return;
+
+      if (ackRecord) {
+        ackRecord.status = 'waiting';
+        ackRecord.notified_at = now;
+      } else {
+        s.tables.acknowledgments.push({
+          ack_id: `ACK-${Date.now()}-${Math.floor(Math.random() * 900 + 100)}`,
+          alert_id: alert.alert_id,
+          contact_id: contact.contact_id,
+          contact_name: contact.name,
+          priority: contact.priority,
+          status: 'waiting',
+          notified_at: now,
+          responded_at: null
+        });
+      }
+
+      const dispatchItem = {
+        id: `DSP-${Date.now()}-${Math.floor(Math.random() * 900 + 100)}`,
+        alert_id: alert.alert_id,
+        contact_id: contact.contact_id,
+        contact_name: contact.name,
+        channel: contact.channel,
+        priority: contact.priority,
+        access_token: contact.access_token,
+        message: `SIMULATED SOS ALERT (${alert.alert_id}): ${alert.user_name} needs help! Battery ${alert.battery}%.`,
+        maps_url: `https://maps.google.com/?q=${alert.latitude},${alert.longitude}`,
+        sent_at: now
+      };
+      s.dispatchLog.unshift(dispatchItem);
+      if (s.dispatchLog.length > 60) s.dispatchLog.pop();
+      newlyNotified.push(contact);
+    });
+
+    if (newlyNotified.length > 0) {
+      const names = newlyNotified.map((c) => c.name).join(', ');
+      addLogEntry(
+        s,
+        alert.alert_id,
+        `NOTIFY_TIER_${tierPriority}`,
+        `Dispatched simulated Push/SMS notification to Priority ${tierPriority}: ${names}.`,
+        tierPriority === 1 ? 'danger' : 'warn'
+      );
+      if (onToastCallback) {
+        onToastCallback(`Simulated alert sent to Priority ${tierPriority}: ${names}`, tierPriority === 1 ? 'danger' : 'warn');
+      }
+      dispatchBrowserNotification(
+        `SafeConnect SOS (${alert.alert_id})`,
+        `Simulated alert dispatched to Priority ${tierPriority}: ${names}`
+      );
+    }
+
+    return newlyNotified;
+  }
+
+  function getDistinctPriorities(s, userId) {
+    const priorities = s.tables.trusted_contacts
+      .filter((c) => c.user_id === userId && c.authorized)
+      .map((c) => Number(c.priority));
+    return Array.from(new Set(priorities)).sort((a, b) => a - b);
+  }
+
+  function shouldStopEscalation(s, alert) {
+    const policy = s.settings.stoppingPolicy || 'any';
+    const acks = s.tables.acknowledgments.filter((a) => a.alert_id === alert.alert_id && a.status === 'acknowledged');
+    if (policy === 'any') return acks.length > 0;
+    if (policy === 'priority1') return acks.some((a) => Number(a.priority) === 1);
+    return false;
+  }
+
+  function createAlert() {
+    const user = Store.getCurrentUser();
+    if (!user) {
+      if (onToastCallback) onToastCallback('Please sign in or use Demo Quick-Login first.', 'warn');
+      return null;
+    }
+
+    const existing = Store.getActiveAlert();
+    if (existing) {
+      if (onToastCallback) onToastCallback(`Alert ${existing.alert_id} is already active.`, 'warn');
+      return existing;
+    }
+
+    let createdAlert = null;
+    const now = new Date().toISOString();
+
+    Store.mutate((s) => {
+      const alertId = `SC-${s.nextAlertSeq++}`;
+      const priorities = getDistinctPriorities(s, user.user_id);
+      const firstTier = priorities[0] || 1;
+      const timeoutSeconds = Number(s.settings.timeoutSeconds || 30);
+
+      createdAlert = {
+        alert_id: alertId,
+        user_id: user.user_id,
+        user_name: user.name,
+        status: 'active',
+        latitude: s.telemetry.latitude,
+        longitude: s.telemetry.longitude,
+        battery: s.telemetry.battery,
+        timeout_seconds: timeoutSeconds,
+        current_tier: firstTier,
+        peak_tier: firstTier,
+        escalation_halted: false,
+        next_escalation_at: priorities.length > 1 ? Date.now() + timeoutSeconds * 1000 : null,
+        created_at: now,
+        resolved_at: null,
+        responded_by: null
+      };
+
+      s.tables.emergency_alerts.unshift(createdAlert);
+
+      // Initialize acknowledgment rows for all authorized contacts
+      const contacts = s.tables.trusted_contacts
+        .filter((c) => c.user_id === user.user_id && c.authorized)
+        .sort((a, b) => a.priority - b.priority);
+
+      contacts.forEach((c) => {
+        s.tables.acknowledgments.push({
+          ack_id: `ACK-${Date.now()}-${Math.floor(Math.random() * 900 + 100)}`,
+          alert_id: alertId,
+          contact_id: c.contact_id,
+          contact_name: c.name,
+          priority: c.priority,
+          status: 'not_notified',
+          notified_at: null,
+          responded_at: null
+        });
+      });
+
+      addLogEntry(
+        s,
+        alertId,
+        'SOS_CREATED',
+        `Emergency SOS ${alertId} triggered at ${s.telemetry.latitude}, ${s.telemetry.longitude} (Battery ${s.telemetry.battery}%).`,
+        'danger'
+      );
+
+      if (contacts.length === 0) {
+        addLogEntry(s, alertId, 'NO_CONTACTS', 'No authorized trusted contacts configured!', 'warn');
+      } else {
+        notifyContactsForTier(s, createdAlert, firstTier);
+      }
+
+      Store.syncSupabaseInsert('emergency_alerts', createdAlert);
+    });
+
+    Store.syncRemote('/api/alerts', 'POST', createdAlert);
+    startScheduler();
+    return createdAlert;
+  }
+
+  function escalateAlert(force = false) {
+    const active = Store.getActiveAlert();
+    if (!active) return false;
+    if (active.status === 'resolved' || active.status === 'cancelled') return false;
+
+    let escalated = false;
+    Store.mutate((s) => {
+      const alert = s.tables.emergency_alerts.find((a) => a.alert_id === active.alert_id);
+      if (!alert || alert.status === 'resolved' || alert.status === 'cancelled') return;
+
+      if (alert.escalation_halted || shouldStopEscalation(s, alert)) {
+        alert.escalation_halted = true;
+        alert.next_escalation_at = null;
+        return;
+      }
+
+      if (!force && alert.next_escalation_at && Date.now() < alert.next_escalation_at) {
+        return;
+      }
+
+      const priorities = getDistinctPriorities(s, alert.user_id);
+      const nextTier = priorities.find((p) => p > alert.current_tier);
+
+      if (!nextTier) {
+        alert.next_escalation_at = null;
+        addLogEntry(
+          s,
+          alert.alert_id,
+          'ESCALATION_EXHAUSTED',
+          `All authorized contact priority tiers have been notified for ${alert.alert_id}.`,
+          'warn'
+        );
+        return;
+      }
+
+      alert.current_tier = nextTier;
+      alert.peak_tier = Math.max(alert.peak_tier || 1, nextTier);
+      const hasMoreAfter = priorities.some((p) => p > nextTier);
+      alert.next_escalation_at = hasMoreAfter ? Date.now() + Number(alert.timeout_seconds) * 1000 : null;
+
+      addLogEntry(
+        s,
+        alert.alert_id,
+        'AUTO_ESCALATED',
+        `No qualifying response within ${alert.timeout_seconds}s. Escalated ${alert.alert_id} to Priority ${nextTier}.`,
+        'warn'
+      );
+
+      notifyContactsForTier(s, alert, nextTier);
+      escalated = true;
+    });
+
+    if (escalated) {
+      Store.syncRemote(`/api/alerts/${active.alert_id}/escalate`, 'POST', {});
+    }
+    return escalated;
+  }
+
+  function acknowledgeAlert(contactId, responseStatus = 'acknowledged') {
+    const active = Store.getActiveAlert();
+    if (!active) return { ok: false, error: 'No active alert.' };
+
+    let result = { ok: false, error: 'Contact not authorized.' };
+    const now = new Date().toISOString();
+
+    Store.mutate((s) => {
+      const alert = s.tables.emergency_alerts.find((a) => a.alert_id === active.alert_id);
+      const contact = s.tables.trusted_contacts.find(
+        (c) => c.contact_id === contactId && c.user_id === alert.user_id
+      );
+
+      if (!contact || !contact.authorized) {
+        result = { ok: false, error: 'Access denied: contact is not authorized.' };
+        return;
+      }
+
+      let ack = s.tables.acknowledgments.find(
+        (a) => a.alert_id === alert.alert_id && a.contact_id === contact.contact_id
+      );
+      if (!ack) {
+        ack = {
+          ack_id: `ACK-${Date.now()}-${Math.floor(Math.random() * 900 + 100)}`,
+          alert_id: alert.alert_id,
+          contact_id: contact.contact_id,
+          contact_name: contact.name,
+          priority: contact.priority,
+          status: responseStatus,
+          notified_at: now,
+          responded_at: now
+        };
+        s.tables.acknowledgments.push(ack);
+      } else {
+        ack.status = responseStatus;
+        ack.notified_at = ack.notified_at || now;
+        ack.responded_at = now;
+      }
+
+      if (responseStatus === 'acknowledged') {
+        alert.status = 'acknowledged';
+        alert.responded_by = alert.responded_by
+          ? `${alert.responded_by}, ${contact.name}`
+          : contact.name;
+
+        const stopNow = shouldStopEscalation(s, alert);
+        if (stopNow) {
+          alert.escalation_halted = true;
+          alert.next_escalation_at = null;
+        }
+
+        addLogEntry(
+          s,
+          alert.alert_id,
+          'RESPONDER_ACK',
+          `${contact.name} (Priority ${contact.priority}) pressed "I'm Responding".${stopNow ? ' Automatic escalation stopped per policy.' : ' Escalation continues per policy.'}`,
+          'success'
+        );
+
+        if (onToastCallback) {
+          onToastCallback(`${contact.name} acknowledged ${alert.alert_id}!`, 'success');
+        }
+      } else {
+        addLogEntry(
+          s,
+          alert.alert_id,
+          'RESPONDER_DECLINED',
+          `${contact.name} marked "Unable to respond". Escalation remains active.`,
+          'warn'
+        );
+        if (onToastCallback) {
+          onToastCallback(`${contact.name} cannot respond â€” escalation continues.`, 'warn');
+        }
+      }
+
+      Store.syncSupabaseInsert('acknowledgments', ack);
+      result = { ok: true, alert };
+    });
+
+    if (result.ok) {
+      Store.syncRemote(`/api/alerts/${active.alert_id}/acknowledge`, 'POST', { contactId, responseStatus });
+    }
+    return result;
+  }
+
+  function resolveAlert(resolutionStatus = 'resolved') {
+    const active = Store.getActiveAlert();
+    if (!active) return false;
+    const now = new Date().toISOString();
+
+    Store.mutate((s) => {
+      const alert = s.tables.emergency_alerts.find((a) => a.alert_id === active.alert_id);
+      if (!alert) return;
+      alert.status = resolutionStatus;
+      alert.resolved_at = now;
+      alert.next_escalation_at = null;
+      alert.escalation_halted = true;
+
+      addLogEntry(
+        s,
+        alert.alert_id,
+        resolutionStatus === 'cancelled' ? 'ALERT_CANCELLED' : 'ALERT_RESOLVED',
+        `Emergency alert ${alert.alert_id} marked as ${resolutionStatus.toUpperCase()}. Escalation closed.`,
+        'success'
+      );
+    });
+
+    Store.syncRemote(`/api/alerts/${active.alert_id}/resolve`, 'POST', { status: resolutionStatus });
+    if (onToastCallback) {
+      onToastCallback(`Alert ${active.alert_id} ${resolutionStatus}.`, 'success');
+    }
+    return true;
+  }
+
+  function startScheduler() {
+    if (escalationInterval) return;
+    escalationInterval = setInterval(() => {
+      const active = Store.getActiveAlert();
+      if (!active) return;
+      if (active.next_escalation_at && !active.escalation_halted && Date.now() >= active.next_escalation_at) {
+        escalateAlert(false);
+      }
+    }, 1000);
+  }
+
+  window.SafeConnectEscalation = {
+    init: (toastFn) => {
+      onToastCallback = toastFn;
+      startScheduler();
+    },
+    createAlert,
+    escalateAlert,
+    acknowledgeAlert,
+    resolveAlert
+  };
+})();
+
+
+/* === map.js === */
+(function () {
+  let leafletMap = null;
+  let marker = null;
+  let accuracyCircle = null;
+  let trailPolyline = null;
+  let usingFallback = false;
+
+  function renderRadarFallback(telemetry, isActive) {
+    const el = document.getElementById('radarFallback');
+    if (!el) return;
+    el.classList.remove('hidden');
+    document.getElementById('leafletMap')?.classList.add('hidden');
+
+    const color = isActive ? '#ef4444' : '#3b82f6';
+    const points = telemetry.trail || [];
+    const baseLat = telemetry.latitude;
+    const baseLng = telemetry.longitude;
+
+    const svgPoints = points.map((p) => {
+      const dx = (p.longitude - baseLng) * 18000;
+      const dy = (baseLat - p.latitude) * 18000;
+      const x = Math.max(20, Math.min(380, 200 + dx));
+      const y = Math.max(20, Math.min(280, 150 + dy));
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+
+    el.innerHTML = `
+      <svg viewBox="0 0 400 300" style="width:100%;height:100%;background:#071022;display:block;">
+        <defs>
+          <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+            <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#182744" stroke-width="1"/>
+          </pattern>
+        </defs>
+        <rect width="400" height="300" fill="url(#grid)" />
+        <circle cx="200" cy="150" r="115" fill="none" stroke="#1e3a5f" stroke-dasharray="4 4"/>
+        <circle cx="200" cy="150" r="70" fill="none" stroke="#1e3a5f" stroke-dasharray="4 4"/>
+        <circle cx="200" cy="150" r="32" fill="${color}" fill-opacity="0.14" stroke="${color}" stroke-opacity="0.5"/>
+        ${svgPoints ? `<polyline points="${svgPoints}" fill="none" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round" />` : ''}
+        <circle cx="200" cy="150" r="8" fill="${color}" stroke="#ffffff" stroke-width="2.5"/>
+        <text x="14" y="24" fill="#94a3b8" font-size="11" font-family="monospace">TACTICAL RADAR VIEW (OFFLINE MAP FALLBACK)</text>
+        <text x="14" y="286" fill="#cbd5e1" font-size="11" font-family="monospace">LAT ${telemetry.latitude.toFixed(5)} | LNG ${telemetry.longitude.toFixed(5)} | ACC Â±${telemetry.accuracy}m</text>
+      </svg>
+    `;
+  }
+
+  function initOrUpdate(telemetry, isActive) {
+    if (typeof window.L === 'undefined') {
+      usingFallback = true;
+      renderRadarFallback(telemetry, isActive);
+      return;
+    }
+
+    if (usingFallback) return;
+
+    const mapEl = document.getElementById('leafletMap');
+    if (!mapEl) return;
+
+    try {
+      if (!leafletMap) {
+        leafletMap = window.L.map(mapEl, { zoomControl: true }).setView(
+          [telemetry.latitude, telemetry.longitude],
+          15
+        );
+
+        const tiles = window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '&copy; OpenStreetMap contributors'
+        });
+
+        tiles.on('tileerror', () => {
+          // If tiles fail offline, switch seamlessly to tactical radar fallback
+          usingFallback = true;
+          renderRadarFallback(telemetry, isActive);
+        });
+        tiles.addTo(leafletMap);
+
+        marker = window.L.circleMarker([telemetry.latitude, telemetry.longitude], {
+          radius: 9,
+          color: '#ffffff',
+          weight: 2.5,
+          fillColor: isActive ? '#ef4444' : '#3b82f6',
+          fillOpacity: 1
+        }).addTo(leafletMap);
+
+        accuracyCircle = window.L.circle([telemetry.latitude, telemetry.longitude], {
+          radius: telemetry.accuracy || 15,
+          color: isActive ? '#ef4444' : '#3b82f6',
+          fillOpacity: 0.14,
+          weight: 1
+        }).addTo(leafletMap);
+
+        trailPolyline = window.L.polyline([], {
+          color: '#60a5fa',
+          weight: 3,
+          opacity: 0.85
+        }).addTo(leafletMap);
+      }
+
+      const latLng = [telemetry.latitude, telemetry.longitude];
+      marker.setLatLng(latLng);
+      marker.setStyle({ fillColor: isActive ? '#ef4444' : '#3b82f6' });
+      marker.bindPopup(
+        `<strong>SafeConnect User</strong><br/>Lat: ${telemetry.latitude}<br/>Lng: ${telemetry.longitude}<br/>Battery: ${telemetry.battery}%`
+      );
+
+      accuracyCircle.setLatLng(latLng);
+      accuracyCircle.setRadius(telemetry.accuracy || 15);
+      accuracyCircle.setStyle({ color: isActive ? '#ef4444' : '#3b82f6' });
+
+      const latLngTrail = (telemetry.trail || []).map((p) => [p.latitude, p.longitude]);
+      trailPolyline.setLatLngs(latLngTrail);
+      leafletMap.panTo(latLng, { animate: true });
+    } catch {
+      usingFallback = true;
+      renderRadarFallback(telemetry, isActive);
+    }
+  }
+
+  function invalidateSize() {
+    if (leafletMap && !usingFallback) {
+      setTimeout(() => leafletMap.invalidateSize(), 120);
+    }
+  }
+
+  window.SafeConnectMap = {
+    initOrUpdate,
+    invalidateSize
+  };
+})();
+
+
+/* === app.js === */
+(function () {
+  const Config = window.SafeConnectConfig;
+  const Store = window.SafeConnectStore;
+  const Telemetry = window.SafeConnectTelemetry;
+  const Escalation = window.SafeConnectEscalation;
+  const MapView = window.SafeConnectMap;
+
+  let currentView = 'sos';
+  let selectedResponderContactId = null;
+
+  function esc(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function formatTime(iso) {
+    if (!iso) return 'â€”';
+    const d = new Date(iso);
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+
+  function formatRelativeAge(iso) {
+    if (!iso) return 'Unknown';
+    const secs = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+    if (secs < 5) return 'Just now';
+    if (secs < 60) return `${secs}s ago`;
+    return `${Math.floor(secs / 60)}m ${secs % 60}s ago`;
+  }
+
+  function showToast(message, type = 'info') {
+    const stack = document.getElementById('toastStack');
+    if (!stack) return;
+    const toast = document.createElement('div');
+    toast.className = `toast toast-${type}`;
+    toast.innerHTML = `<strong>SafeConnect</strong><div>${esc(message)}</div>`;
+    stack.prepend(toast);
+    setTimeout(() => {
+      toast.style.opacity = '0';
+      toast.style.transform = 'translateX(16px)';
+      toast.style.transition = 'all 0.25s ease';
+      setTimeout(() => toast.remove(), 260);
+    }, 4500);
+  }
+
+  function switchView(viewName) {
+    currentView = viewName;
+    document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
+    document.getElementById(`view-${viewName}`)?.classList.add('active');
+
+    document.querySelectorAll('.nav-tab').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.view === viewName);
+    });
+
+    if (viewName === 'tracking') {
+      MapView.invalidateSize();
+    }
+    render();
+  }
+
+  function openAuthOverlay(allowClose = true) {
+    const overlay = document.getElementById('authOverlay');
+    const closeBtn = document.getElementById('closeAuthOverlayBtn');
+    overlay.classList.remove('hidden');
+    closeBtn.classList.toggle('hidden', !allowClose);
+  }
+
+  function closeAuthOverlay() {
+    document.getElementById('authOverlay').classList.add('hidden');
+  }
+
+  function renderHeader(state, user, activeAlert) {
+    const pill = document.getElementById('globalStatusPill');
+    const pillText = document.getElementById('globalStatusText');
+    pill.className = 'status-pill';
+
+    if (!activeAlert) {
+      pill.classList.add('status-ready');
+      pillText.textContent = 'System Ready';
+    } else if (activeAlert.status === 'acknowledged') {
+      pill.classList.add('status-ack');
+      pillText.textContent = `ACKNOWLEDGED: ${activeAlert.alert_id}`;
+    } else {
+      pill.classList.add('status-active');
+      pillText.textContent = `ACTIVE SOS: ${activeAlert.alert_id}`;
+    }
+
+    const userChip = document.getElementById('userChip');
+    const openAuthBtn = document.getElementById('openAuthBtn');
+    if (user) {
+      userChip.classList.remove('hidden');
+      openAuthBtn.classList.add('hidden');
+      const initials = user.name
+        .split(' ')
+        .map((p) => p[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase();
+      document.getElementById('userAvatar').textContent = initials || 'SC';
+      document.getElementById('userNameShort').textContent = user.name;
+    } else {
+      userChip.classList.add('hidden');
+      openAuthBtn.classList.remove('hidden');
+    }
+
+    const responderBadge = document.getElementById('responderBadge');
+    if (activeAlert && activeAlert.status === 'active') {
+      responderBadge.classList.remove('hidden');
+      responderBadge.textContent = '!';
+    } else {
+      responderBadge.classList.add('hidden');
+    }
+
+    const engineLabel = document.getElementById('engineModeLabel');
+    engineLabel.textContent = state.settings.backendUrl ? 'Node API + Local' : 'Local Engine';
+  }
+
+  function renderSosView(state, user, activeAlert, contacts) {
+    const sosRing = document.getElementById('sosRing');
+    const sosSub = document.getElementById('sosBtnSub');
+    const sosBadge = document.getElementById('sosAlertIdBadge');
+    const activeControls = document.getElementById('activeAlertControls');
+
+    if (activeAlert) {
+      sosRing.classList.add('active-sos');
+      sosSub.textContent = activeAlert.status === 'acknowledged' ? 'HELP RESPONDING' : 'SOS ACTIVE';
+      sosBadge.textContent = `${activeAlert.alert_id} â€¢ ${activeAlert.status.toUpperCase()}`;
+      activeControls.classList.remove('hidden');
+
+      document.getElementById('activeAlertId').textContent = activeAlert.alert_id;
+      document.getElementById('activeAlertTime').textContent = formatTime(activeAlert.created_at);
+      document.getElementById('activeAlertTier').textContent = `Priority ${activeAlert.current_tier}`;
+
+      const timerEl = document.getElementById('activeEscalationTimer');
+      if (activeAlert.escalation_halted) {
+        timerEl.textContent = 'Halted';
+      } else if (activeAlert.next_escalation_at) {
+        const rem = Math.max(0, Math.ceil((activeAlert.next_escalation_at - Date.now()) / 1000));
+        timerEl.textContent = `${rem}s`;
+      } else {
+        timerEl.textContent = 'All notified';
+      }
+    } else {
+      sosRing.classList.remove('active-sos');
+      sosSub.textContent = 'TAP FOR EMERGENCY';
+      sosBadge.textContent = 'NO ACTIVE ALERT';
+      activeControls.classList.add('hidden');
+    }
+
+    document.getElementById('sosTimeoutSelect').value = String(state.settings.timeoutSeconds || 30);
+    document.getElementById('telemetryModeToggle').value = state.settings.telemetryMode || 'simulation';
+
+    const t = state.telemetry;
+    document.getElementById('miniCoords').textContent = `${t.latitude.toFixed(4)}, ${t.longitude.toFixed(4)}`;
+    document.getElementById('miniAccuracy').textContent = t.gpsLost
+      ? 'GPS Signal Lost (Last Known)'
+      : `Accuracy: Â±${t.accuracy} m (${t.source === 'live-gps' ? 'Live' : 'Sim'})`;
+    document.getElementById('miniBattery').textContent = `${t.battery}%`;
+    document.getElementById('miniCharging').textContent = t.charging ? 'Charging' : 'Discharging';
+    document.getElementById('miniLastUpdate').textContent = `Last updated: ${formatRelativeAge(t.timestamp)}`;
+    document.getElementById('miniGoogleMapsLink').href = `https://maps.google.com/?q=${t.latitude},${t.longitude}`;
+
+    renderResponderList(document.getElementById('miniResponderList'), state, activeAlert, contacts);
+
+    const dispatchEl = document.getElementById('miniDispatchLog');
+    const dispatches = activeAlert
+      ? state.dispatchLog.filter((d) => d.alert_id === activeAlert.alert_id)
+      : state.dispatchLog.slice(0, 5);
+    document.getElementById('dispatchCountBadge').textContent = `${dispatches.length} sent`;
+
+    if (dispatches.length === 0) {
+      dispatchEl.innerHTML = '<p class="muted small">No emergency notifications dispatched yet.</p>';
+    } else {
+      dispatchEl.innerHTML = dispatches.slice(0, 8).map((d) => `
+        <div class="dispatch-item">
+          <div><strong>P${d.priority} â†’ ${esc(d.contact_name)}</strong> <span class="muted small">(${esc(d.channel)})</span></div>
+          <div class="muted small">${esc(d.message)} â€¢ ${formatTime(d.sent_at)}</div>
+        </div>
+      `).join('');
+    }
+  }
+
+  function getAckBadgeHtml(status) {
+    if (status === 'acknowledged') return '<span class="state-badge state-acknowledged">Acknowledged</span>';
+    if (status === 'waiting') return '<span class="state-badge state-waiting">Waiting</span>';
+    if (status === 'declined') return '<span class="state-badge state-declined">Declined</span>';
+    return '<span class="state-badge state-not-notified">Not notified</span>';
+  }
+
+  function renderResponderList(container, state, activeAlert, contacts) {
+    if (!container) return;
+    if (contacts.length === 0) {
+      container.innerHTML = '<p class="muted small">No trusted contacts added yet.</p>';
+      return;
+    }
+
+    container.innerHTML = contacts.map((c) => {
+      let status = 'not_notified';
+      let subMeta = `Priority ${c.priority} â€¢ ${esc(c.relationship)}`;
+      if (activeAlert) {
+        const ack = state.tables.acknowledgments.find(
+          (a) => a.alert_id === activeAlert.alert_id && a.contact_id === c.contact_id
+        );
+        if (ack) {
+          status = ack.status;
+          if (ack.responded_at) subMeta += ` â€¢ Responded ${formatTime(ack.responded_at)}`;
+          else if (ack.notified_at) subMeta += ` â€¢ Notified ${formatTime(ack.notified_at)}`;
+        }
+      }
+      if (!c.authorized) subMeta += ' â€¢ Location Revoked';
+
+      return `
+        <div class="responder-row">
+          <div>
+            <strong>${esc(c.name)}</strong>
+            <span class="meta">${subMeta}</span>
+          </div>
+          ${getAckBadgeHtml(status)}
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderTrackingView(state, activeAlert) {
+    const t = state.telemetry;
+    const isLive = state.settings.telemetryMode === 'live';
+
+    document.getElementById('btnModeSim').className = `btn btn-sm ${!isLive ? 'btn-primary' : 'btn-secondary'}`;
+    document.getElementById('btnModeLive').className = `btn btn-sm ${isLive ? 'btn-primary' : 'btn-secondary'}`;
+    document.getElementById('gpsLostOverlay').classList.toggle('hidden', !t.gpsLost);
+
+    document.getElementById('telLat').textContent = t.latitude.toFixed(6);
+    document.getElementById('telLng').textContent = t.longitude.toFixed(6);
+    document.getElementById('telAcc').textContent = `Â±${t.accuracy} m`;
+    document.getElementById('telSource').textContent = t.source === 'live-gps' ? 'Browser Geolocation' : 'Simulation Stream';
+    document.getElementById('telLocTime').textContent = formatTime(t.timestamp);
+    document.getElementById('fullGoogleMapsLink').href = `https://maps.google.com/?q=${t.latitude},${t.longitude}`;
+    document.getElementById('trailCount').textContent = String((t.trail || []).length);
+    document.getElementById('lastTelemetryAge').textContent = formatRelativeAge(t.timestamp);
+
+    const fill = document.getElementById('batteryBarFill');
+    fill.style.width = `${t.battery}%`;
+    fill.className = `battery-bar-fill ${t.battery <= 20 ? 'low' : t.battery <= 45 ? 'med' : ''}`;
+    document.getElementById('telBatPct').textContent = `${t.battery}%`;
+    document.getElementById('telCharging').textContent = t.charging ? 'Charging' : 'Not Charging';
+    document.getElementById('telPowerWarn').textContent = t.battery <= 20 ? 'LOW BATTERY ALERT' : 'Normal';
+    document.getElementById('telPowerWarn').className = t.battery <= 20 ? 'text-danger' : '';
+    document.getElementById('telBatTime').textContent = formatTime(t.timestamp);
+
+    const payload = {
+      alert_id: activeAlert ? activeAlert.alert_id : null,
+      latitude: t.latitude,
+      longitude: t.longitude,
+      accuracy: t.accuracy,
+      battery: t.battery,
+      charging: t.charging,
+      gps_lost: t.gpsLost,
+      timestamp: t.timestamp
+    };
+    document.getElementById('telemetryJsonPreview').textContent = JSON.stringify(payload, null, 2);
+
+    MapView.initOrUpdate(t, Boolean(activeAlert));
+  }
+
+  function renderContactsView(contacts) {
+    document.getElementById('contactsCountBadge').textContent = `${contacts.length} contacts`;
+    const wrap = document.getElementById('contactsTableWrap');
+
+    if (contacts.length === 0) {
+      wrap.innerHTML = '<p class="muted">No trusted contacts yet. Add your first emergency contact on the left.</p>';
+      return;
+    }
+
+    wrap.innerHTML = contacts.map((c) => `
+      <div class="contact-item">
+        <div style="display:flex;align-items:center;gap:0.75rem;">
+          <span class="priority-pill">P${c.priority}</span>
+          <div>
+            <strong>${esc(c.name)}</strong>
+            <div class="muted small">${esc(c.relationship)} â€¢ ${esc(c.channel)}</div>
+            <div class="small ${c.authorized ? 'text-success' : 'text-danger'}">
+              ${c.authorized ? 'Authorized for alerts & live GPS' : 'Access revoked (No GPS access)'}
+            </div>
+          </div>
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-xs btn-secondary" data-action="toggle-auth" data-id="${esc(c.contact_id)}">
+            ${c.authorized ? 'Revoke' : 'Authorize'}
+          </button>
+          <button class="btn btn-xs btn-secondary" data-action="edit-contact" data-id="${esc(c.contact_id)}">Edit</button>
+          <button class="btn btn-xs btn-outline-danger" data-action="delete-contact" data-id="${esc(c.contact_id)}">Delete</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function renderResponderPortal(state, user, activeAlert, contacts) {
+    const select = document.getElementById('responderActorSelect');
+    const prevVal = selectedResponderContactId || select.value;
+
+    select.innerHTML = contacts.map((c) => `
+      <option value="${esc(c.contact_id)}">${esc(c.name)} (P${c.priority}${c.authorized ? '' : ' - Revoked'})</option>
+    `).join('');
+
+    if (contacts.some((c) => c.contact_id === prevVal)) {
+      select.value = prevVal;
+    } else if (contacts[0]) {
+      select.value = contacts[0].contact_id;
+    }
+    selectedResponderContactId = select.value;
+
+    const actor = contacts.find((c) => c.contact_id === selectedResponderContactId);
+    const content = document.getElementById('responderContent');
+
+    if (!actor) {
+      content.innerHTML = '<p class="muted">Add at least one trusted contact to simulate the Responder Portal.</p>';
+    } else if (!actor.authorized) {
+      content.innerHTML = `
+        <div class="responder-banner">
+          <strong>Access Denied (403)</strong>
+          <p class="small">Contact <strong>${esc(actor.name)}</strong> is not authorized to view shared emergency coordinates or acknowledge alerts.</p>
+        </div>
+      `;
+    } else if (!activeAlert) {
+      content.innerHTML = `
+        <h3>Responder View: ${esc(actor.name)}</h3>
+        <p class="muted">No active SOS emergency right now for <strong>${esc(user?.name || 'User')}</strong>. Trigger SOS from the SOS Console to test responder acknowledgment.</p>
+      `;
+    } else {
+      const ack = state.tables.acknowledgments.find(
+        (a) => a.alert_id === activeAlert.alert_id && a.contact_id === actor.contact_id
+      );
+      const isAcked = ack && ack.status === 'acknowledged';
+      const t = state.telemetry;
+      content.innerHTML = `
+        <div class="responder-banner">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+            <strong>EMERGENCY SOS â€¢ ${esc(activeAlert.alert_id)}</strong>
+            ${getAckBadgeHtml(ack ? ack.status : 'not_notified')}
+          </div>
+          <p class="small" style="margin:0.4rem 0 0;">
+            <strong>${esc(activeAlert.user_name)}</strong> needs assistance. Last battery: <strong>${t.battery}%</strong> (${t.charging ? 'Charging' : 'Discharging'}).
+          </p>
+        </div>
+
+        <div class="kv-list">
+          <div class="kv-row"><span>Your Role</span><strong>${esc(actor.name)} (Priority ${actor.priority})</strong></div>
+          <div class="kv-row"><span>Live Coordinates</span><strong class="mono">${t.latitude.toFixed(5)}, ${t.longitude.toFixed(5)}</strong></div>
+          <div class="kv-row"><span>Medical / Notes</span><strong>${esc(user?.blood_group || 'None')} â€” ${esc(user?.emergency_notes || 'N/A')}</strong></div>
+          <div class="kv-row"><span>Google Maps</span><a class="link-btn" target="_blank" rel="noopener noreferrer" href="https://maps.google.com/?q=${t.latitude},${t.longitude}">Open Live Pin â†—</a></div>
+        </div>
+
+        <div class="action-row">
+          <button id="btnImResponding" class="btn btn-success" ${isAcked ? 'disabled' : ''}>
+            ${isAcked ? 'You Acknowledged This Alert' : "I'm Responding"}
+          </button>
+          <button id="btnDeclineRespond" class="btn btn-outline-danger">Unable to Respond</button>
+        </div>
+      `;
+
+      document.getElementById('btnImResponding')?.addEventListener('click', () => {
+        const res = Escalation.acknowledgeAlert(actor.contact_id, 'acknowledged');
+        if (!res.ok) showToast(res.error, 'danger');
+      });
+      document.getElementById('btnDeclineRespond')?.addEventListener('click', () => {
+        const res = Escalation.acknowledgeAlert(actor.contact_id, 'declined');
+        if (!res.ok) showToast(res.error, 'danger');
+      });
+    }
+
+    const linksWrap = document.getElementById('responderShareLinks');
+    const baseUrl = window.location.href.split('#')[0].split('?')[0];
+    linksWrap.innerHTML = contacts.filter((c) => c.authorized).map((c) => {
+      const shareUrl = `${baseUrl}?responderToken=${encodeURIComponent(c.access_token)}`;
+      return `
+        <div class="responder-row">
+          <div>
+            <strong>${esc(c.name)} (P${c.priority})</strong>
+            <span class="meta mono">${esc(c.access_token)}</span>
+          </div>
+          <a class="btn btn-xs btn-secondary" href="${esc(shareUrl)}" target="_blank" rel="noopener noreferrer">Open Tab â†—</a>
+        </div>
+      `;
+    }).join('') || '<p class="muted small">No authorized share links available.</p>';
+  }
+
+  function renderDashboardView(state, activeAlert, contacts) {
+    document.getElementById('stoppingPolicySelect').value = state.settings.stoppingPolicy || 'any';
+    document.getElementById('dashAlertId').textContent = activeAlert ? activeAlert.alert_id : 'â€”';
+    document.getElementById('dashStatus').textContent = activeAlert ? activeAlert.status.toUpperCase() : 'System Ready';
+    document.getElementById('dashStage').textContent = activeAlert
+      ? (activeAlert.escalation_halted ? 'Escalation Stopped' : `Tier ${activeAlert.current_tier}`)
+      : 'Idle';
+    document.getElementById('dashTotalAlerts').textContent = String(state.tables.emergency_alerts.length);
+
+    renderResponderList(document.getElementById('dashResponderMatrix'), state, activeAlert, contacts);
+
+    const timeline = document.getElementById('escalationTimeline');
+    const logs = activeAlert
+      ? state.tables.escalation_logs.filter((l) => l.alert_id === activeAlert.alert_id)
+      : state.tables.escalation_logs.slice(0, 20);
+
+    timeline.innerHTML = logs.length
+      ? logs.map((l) => `
+          <div class="timeline-item lvl-${esc(l.level)}">
+            <div style="display:flex;justify-content:space-between;gap:0.5rem;">
+              <strong>${esc(l.event_type)}</strong>
+              <span class="muted small mono">${formatTime(l.created_at)}</span>
+            </div>
+            <div class="small">${esc(l.message)}</div>
+          </div>
+        `).join('')
+      : '<p class="muted small">No escalation events recorded yet.</p>';
+
+    const tbody = document.getElementById('historyTableBody');
+    const alerts = state.tables.emergency_alerts;
+    tbody.innerHTML = alerts.length
+      ? alerts.map((a) => `
+          <tr>
+            <td class="mono">${esc(a.alert_id)}</td>
+            <td><span class="badge">${esc(a.status.toUpperCase())}</span></td>
+            <td class="mono small">${formatTime(a.created_at)}</td>
+            <td class="mono small">${Number(a.latitude).toFixed(4)}, ${Number(a.longitude).toFixed(4)}</td>
+            <td>${a.battery}%</td>
+            <td>${esc(a.responded_by || 'None')}</td>
+            <td>Priority ${a.peak_tier || 1}</td>
+          </tr>
+        `).join('')
+      : '<tr><td colspan="7" class="muted">No SOS alerts triggered yet.</td></tr>';
+  }
+
+  function renderArchitectureView(state, user) {
+    if (user) {
+      document.getElementById('profName').value = user.name || '';
+      document.getElementById('profPhone').value = user.phone || '';
+      document.getElementById('profEmail').value = user.email || '';
+      document.getElementById('profBlood').value = user.blood_group || '';
+      document.getElementById('profNotes').value = user.emergency_notes || '';
+    }
+
+    document.getElementById('cfgBackendUrl').value = state.settings.backendUrl || '';
+    document.getElementById('cfgSupabaseUrl').value = state.settings.supabaseUrl || '';
+    document.getElementById('cfgSupabaseKey').value = state.settings.supabaseKey || '';
+
+    const tableName = document.getElementById('dbInspectorSelect').value;
+    const rows = state.tables[tableName] || [];
+    document.getElementById('dbInspectorJson').textContent = JSON.stringify(rows.slice(0, 25), null, 2);
+  }
+
+  function render() {
+    const state = Store.getState();
+    const user = Store.getCurrentUser();
+    const activeAlert = Store.getActiveAlert();
+    const contacts = user ? Store.getUserContacts(user.user_id) : [];
+
+    renderHeader(state, user, activeAlert);
+    renderSosView(state, user, activeAlert, contacts);
+    renderTrackingView(state, activeAlert);
+    renderContactsView(contacts);
+    renderResponderPortal(state, user, activeAlert, contacts);
+    renderDashboardView(state, activeAlert, contacts);
+    renderArchitectureView(state, user);
+  }
+
+  function bindEvents() {
+    // Navigation
+    document.querySelectorAll('.nav-tab').forEach((btn) => {
+      btn.addEventListener('click', () => switchView(btn.dataset.view));
+    });
+    document.querySelectorAll('[data-goto]').forEach((btn) => {
+      btn.addEventListener('click', () => switchView(btn.dataset.goto));
+    });
+    document.getElementById('brandHomeBtn').addEventListener('click', () => switchView('sos'));
+
+    // Auth UI
+    document.getElementById('openAuthBtn').addEventListener('click', () => openAuthOverlay(true));
+    document.getElementById('closeAuthOverlayBtn').addEventListener('click', closeAuthOverlay);
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      Store.mutate((s) => { s.sessionUserId = null; });
+      openAuthOverlay(false);
+    });
+
+    document.querySelectorAll('[data-auth-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.authTab;
+        document.getElementById('tabSignIn').classList.toggle('active', tab === 'signin');
+        document.getElementById('tabSignUp').classList.toggle('active', tab === 'signup');
+        document.getElementById('signInForm').classList.toggle('hidden', tab !== 'signin');
+        document.getElementById('signUpForm').classList.toggle('hidden', tab !== 'signup');
+      });
+    });
+
+    document.getElementById('demoLoginBtn').addEventListener('click', () => {
+      Store.mutate((s) => {
+        if (!s.tables.users.some((u) => u.user_id === Config.DEFAULT_DEMO_USER.user_id)) {
+          s.tables.users.push({ ...Config.DEFAULT_DEMO_USER });
+        }
+        s.sessionUserId = Config.DEFAULT_DEMO_USER.user_id;
+      });
+      closeAuthOverlay();
+      showToast('Signed in as Aarav Sharma (Demo User).', 'success');
+    });
+
+    document.getElementById('signInForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+      const password = document.getElementById('loginPassword').value;
+      const found = Store.getState().tables.users.find(
+        (u) => u.email.toLowerCase() === email && u.password_hash === password
+      );
+      if (!found) {
+        showToast('Invalid email or password. Try Demo Quick-Login!', 'danger');
+        return;
+      }
+      Store.mutate((s) => { s.sessionUserId = found.user_id; });
+      closeAuthOverlay();
+      showToast(`Welcome back, ${found.name}.`, 'success');
+    });
+
+    document.getElementById('signUpForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('regName').value.trim();
+      const phone = document.getElementById('regPhone').value.trim();
+      const email = document.getElementById('regEmail').value.trim();
+      const password = document.getElementById('regPassword').value;
+      const blood = document.getElementById('regBlood').value.trim();
+      const timeout = Number(document.getElementById('regTimeout').value);
+      const notes = document.getElementById('regNotes').value.trim();
+
+      const newUser = {
+        user_id: `USER-${Date.now().toString().slice(-4)}`,
+        name,
+        phone,
+        email,
+        password_hash: password,
+        blood_group: blood || 'Not specified',
+        emergency_notes: notes || 'None',
+        default_timeout_seconds: timeout,
+        created_at: new Date().toISOString()
+      };
+
+      Store.mutate((s) => {
+        s.tables.users.push(newUser);
+        s.sessionUserId = newUser.user_id;
+        s.settings.timeoutSeconds = timeout;
+      });
+      closeAuthOverlay();
+      showToast(`Account created for ${name}. Remember to add Trusted Contacts!`, 'success');
+      switchView('contacts');
+    });
+
+    // SOS Controls
+    document.getElementById('sosTriggerBtn').addEventListener('click', () => {
+      if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+        Notification.requestPermission().catch(() => {});
+      }
+      const alert = Escalation.createAlert();
+      if (alert) {
+        showToast(`SOS ${alert.alert_id} activated! Priority 1 notified.`, 'danger');
+      }
+    });
+
+    document.getElementById('resolveAlertBtn').addEventListener('click', () => Escalation.resolveAlert('resolved'));
+    document.getElementById('cancelAlertBtn').addEventListener('click', () => Escalation.resolveAlert('cancelled'));
+    document.getElementById('forceEscalateBtn').addEventListener('click', () => {
+      const ok = Escalation.escalateAlert(true);
+      if (!ok) showToast('No higher priority tier left or escalation already halted.', 'warn');
+    });
+
+    document.getElementById('sosTimeoutSelect').addEventListener('change', (e) => {
+      Store.mutate((s) => { s.settings.timeoutSeconds = Number(e.target.value); });
+      showToast(`Escalation timeout set to ${e.target.value}s.`, 'info');
+    });
+
+    document.getElementById('telemetryModeToggle').addEventListener('change', (e) => {
+      Telemetry.setMode(e.target.value, showToast);
+      showToast(`Telemetry switched to ${e.target.value} mode.`, 'info');
+    });
+
+    // Tracking Controls
+    document.getElementById('btnModeSim').addEventListener('click', () => Telemetry.setMode('simulation', showToast));
+    document.getElementById('btnModeLive').addEventListener('click', () => Telemetry.setMode('live', showToast));
+    document.getElementById('pingLocationBtn').addEventListener('click', () => Telemetry.forceRefresh(showToast));
+
+    document.getElementById('btnSimulateGpsLoss').addEventListener('click', () => {
+      Store.mutate((s) => { s.telemetry.gpsLost = !s.telemetry.gpsLost; });
+      const lost = Store.getState().telemetry.gpsLost;
+      showToast(lost ? 'Simulated GPS signal loss enabled.' : 'GPS signal restored.', lost ? 'warn' : 'success');
+    });
+
+    document.getElementById('btnSimulateLowBattery').addEventListener('click', () => {
+      Telemetry.recordTelemetryUpdate({ battery: 12, charging: false });
+      showToast('Simulated low battery (12%) transmitted.', 'warn');
+    });
+
+    document.getElementById('toggleChargeSimBtn').addEventListener('click', () => {
+      const next = !Store.getState().telemetry.charging;
+      Telemetry.recordTelemetryUpdate({ charging: next });
+    });
+
+    // Contacts Form
+    document.getElementById('contactForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const user = Store.getCurrentUser();
+      if (!user) return openAuthOverlay(true);
+
+      const editId = document.getElementById('contactEditId').value;
+      const name = document.getElementById('contactName').value.trim();
+      const relationship = document.getElementById('contactRelation').value;
+      const priority = Number(document.getElementById('contactPriority').value);
+      const channel = document.getElementById('contactChannel').value.trim();
+      const authorized = document.getElementById('contactAuthorized').checked;
+
+      Store.mutate((s) => {
+        if (editId) {
+          const existing = s.tables.trusted_contacts.find((c) => c.contact_id === editId);
+          if (existing) {
+            Object.assign(existing, { name, relationship, priority, channel, authorized });
+          }
+        } else {
+          s.tables.trusted_contacts.push({
+            contact_id: `CTC-${Date.now().toString().slice(-4)}`,
+            user_id: user.user_id,
+            name,
+            relationship,
+            channel,
+            priority,
+            authorized,
+            access_token: `tok-${Math.random().toString(36).slice(2, 8)}`
+          });
+        }
+      });
+
+      document.getElementById('contactForm').reset();
+      document.getElementById('contactEditId').value = '';
+      document.getElementById('cancelEditContactBtn').classList.add('hidden');
+      showToast(editId ? 'Contact updated.' : 'Trusted contact added.', 'success');
+    });
+
+    document.getElementById('cancelEditContactBtn').addEventListener('click', () => {
+      document.getElementById('contactForm').reset();
+      document.getElementById('contactEditId').value = '';
+      document.getElementById('cancelEditContactBtn').classList.add('hidden');
+    });
+
+    document.getElementById('contactsTableWrap').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const id = btn.dataset.id;
+      const action = btn.dataset.action;
+
+      if (action === 'toggle-auth') {
+        Store.mutate((s) => {
+          const c = s.tables.trusted_contacts.find((item) => item.contact_id === id);
+          if (c) c.authorized = !c.authorized;
+        });
+      } else if (action === 'delete-contact') {
+        Store.mutate((s) => {
+          s.tables.trusted_contacts = s.tables.trusted_contacts.filter((item) => item.contact_id !== id);
+        });
+      } else if (action === 'edit-contact') {
+        const c = Store.getState().tables.trusted_contacts.find((item) => item.contact_id === id);
+        if (!c) return;
+        document.getElementById('contactEditId').value = c.contact_id;
+        document.getElementById('contactName').value = c.name;
+        document.getElementById('contactRelation').value = c.relationship;
+        document.getElementById('contactPriority').value = String(c.priority);
+        document.getElementById('contactChannel').value = c.channel;
+        document.getElementById('contactAuthorized').checked = c.authorized;
+        document.getElementById('cancelEditContactBtn').classList.remove('hidden');
+      }
+    });
+
+    // Responder Portal Controls
+    document.getElementById('responderActorSelect').addEventListener('change', (e) => {
+      selectedResponderContactId = e.target.value;
+      render();
+    });
+
+    document.getElementById('testUnauthorizedBtn').addEventListener('click', () => {
+      const box = document.getElementById('unauthorizedTestResult');
+      box.innerHTML = `
+        <div class="responder-banner">
+          <strong>403 Forbidden â€“ Unauthorized Token</strong>
+          <p class="small" style="margin:0.3rem 0 0;">Anonymous or non-authorized viewers cannot fetch GPS coordinates, battery level, or medical details.</p>
+        </div>
+      `;
+    });
+
+    // Dashboard Policy & History
+    document.getElementById('stoppingPolicySelect').addEventListener('change', (e) => {
+      Store.mutate((s) => { s.settings.stoppingPolicy = e.target.value; });
+      showToast('Escalation stopping policy updated.', 'info');
+    });
+
+    document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+      Store.mutate((s) => {
+        s.tables.emergency_alerts = s.tables.emergency_alerts.filter(
+          (a) => a.status === 'active' || a.status === 'acknowledged'
+        );
+      });
+      showToast('Resolved emergency history cleared.', 'info');
+    });
+
+    // Profile & Connector
+    document.getElementById('profileForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const user = Store.getCurrentUser();
+      if (!user) return;
+      Store.mutate((s) => {
+        const target = s.tables.users.find((u) => u.user_id === user.user_id);
+        if (!target) return;
+        target.name = document.getElementById('profName').value.trim();
+        target.phone = document.getElementById('profPhone').value.trim();
+        target.email = document.getElementById('profEmail').value.trim();
+        target.blood_group = document.getElementById('profBlood').value.trim();
+        target.emergency_notes = document.getElementById('profNotes').value.trim();
+      });
+      showToast('Emergency profile updated.', 'success');
+    });
+
+    document.getElementById('connectorForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const backendUrl = document.getElementById('cfgBackendUrl').value.trim();
+      const supabaseUrl = document.getElementById('cfgSupabaseUrl').value.trim();
+      const supabaseKey = document.getElementById('cfgSupabaseKey').value.trim();
+
+      Store.mutate((s) => {
+        s.settings.backendUrl = backendUrl;
+        s.settings.supabaseUrl = supabaseUrl;
+        s.settings.supabaseKey = supabaseKey;
+      });
+
+      const statusMsg = document.getElementById('connectorStatusMsg');
+      if (backendUrl) {
+        try {
+          const res = await fetch(`${backendUrl.replace(/\/$/, '')}/api/health`);
+          if (res.ok) {
+            statusMsg.textContent = 'Connected to Node.js backend API.';
+            showToast('Node.js backend health check passed!', 'success');
+            return;
+          }
+        } catch {
+          statusMsg.textContent = 'Backend unreachable; continuing smoothly in Local Engine mode.';
+          showToast('Backend unreachable â€” running in Local Engine mode.', 'warn');
+          return;
+        }
+      }
+      statusMsg.textContent = 'Configuration saved.';
+      showToast('Connector settings saved.', 'success');
+    });
+
+    document.getElementById('resetDemoDataBtn').addEventListener('click', () => {
+      Store.resetAll();
+      showToast('All demo data reset to defaults.', 'info');
+    });
+
+    document.getElementById('dbInspectorSelect').addEventListener('change', () => render());
+  }
+
+  function handleDeepLinks() {
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get('responderToken');
+    if (token) {
+      const state = Store.getState();
+      if (!state.sessionUserId) {
+        Store.mutate((s) => { s.sessionUserId = Config.DEFAULT_DEMO_USER.user_id; }, { broadcast: false });
+      }
+      const match = Store.getState().tables.trusted_contacts.find((c) => c.access_token === token);
+      if (match) {
+        selectedResponderContactId = match.contact_id;
+        switchView('responder');
+        showToast(`Opened Responder Portal as ${match.name}`, 'info');
+      } else {
+        switchView('responder');
+        document.getElementById('responderContent').innerHTML = `
+          <div class="responder-banner">
+            <strong>Invalid or Expired Responder Link (403)</strong>
+            <p class="small">This emergency token is not authorized.</p>
+          </div>
+        `;
+      }
+    }
+  }
+
+  function init() {
+    bindEvents();
+    Store.subscribe(() => render());
+    Telemetry.init(showToast);
+    Escalation.init(showToast);
+    handleDeepLinks();
+
+    if (!Store.getCurrentUser()) {
+      openAuthOverlay(false);
+    }
+
+    render();
+    setInterval(() => {
+      if (Store.getActiveAlert()) {
+        renderSosView(
+          Store.getState(),
+          Store.getCurrentUser(),
+          Store.getActiveAlert(),
+          Store.getUserContacts()
+        );
+      }
+    }, 1000);
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();
+
+</script>
+</body>
+</html>
