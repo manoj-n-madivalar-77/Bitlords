@@ -82,14 +82,6 @@
         <p class="muted">Sign in or create an emergency profile to enable one-tap SOS alerts, live telemetry, and automated contact escalation.</p>
       </div>
 
-      <div class="demo-quickstart">
-        <div>
-          <strong>Instant Prototype Demo</strong>
-          <p class="muted small">Loads demo user <em>Aarav Sharma</em> + 3 prioritized trusted contacts (Mom, Priya, Rohan).</p>
-        </div>
-        <button id="demoLoginBtn" class="btn btn-accent">Demo Quick-Login</button>
-      </div>
-
       <div class="segmented" role="tablist">
         <button class="seg-btn active" id="tabSignIn" data-auth-tab="signin">Sign In</button>
         <button class="seg-btn" id="tabSignUp" data-auth-tab="signup">Create Account</button>
@@ -99,11 +91,11 @@
       <form id="signInForm" class="auth-form">
         <div class="field">
           <label for="loginEmail">Email Address</label>
-          <input type="email" id="loginEmail" required placeholder="aarav@safeconnect.demo" value="aarav@safeconnect.demo" />
+          <input type="email" id="loginEmail" required placeholder="you@example.com" />
         </div>
         <div class="field">
           <label for="loginPassword">Password</label>
-          <input type="password" id="loginPassword" required placeholder="••••••••" value="demo1234" />
+          <input type="password" id="loginPassword" required placeholder="••••••••" />
         </div>
         <button type="submit" class="btn btn-primary btn-full">Sign In to SafeConnect</button>
       </form>
@@ -113,7 +105,7 @@
         <div class="grid-2">
           <div class="field">
             <label for="regName">Full Name</label>
-            <input type="text" id="regName" required placeholder="Aarav Sharma" />
+            <input type="text" id="regName" required placeholder="Full name" />
           </div>
           <div class="field">
             <label for="regPhone">Phone Number</label>
@@ -612,7 +604,7 @@
             </div>
             <div class="action-row">
               <button type="submit" class="btn btn-secondary btn-sm">Save &amp; Test Connection</button>
-              <button type="button" id="resetDemoDataBtn" class="btn btn-outline-danger btn-sm">Reset All Demo Data</button>
+              <button type="button" id="resetDemoDataBtn" class="btn btn-outline-danger btn-sm">Clear All Local Data</button>
             </div>
             <div id="connectorStatusMsg" class="small muted"></div>
           </form>

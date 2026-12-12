@@ -1052,14 +1052,6 @@ input:focus, select:focus, textarea:focus {
         <p class="muted">Sign in or create an emergency profile to enable one-tap SOS alerts, live telemetry, and automated contact escalation.</p>
       </div>
 
-      <div class="demo-quickstart">
-        <div>
-          <strong>Instant Prototype Demo</strong>
-          <p class="muted small">Loads demo user <em>Aarav Sharma</em> + 3 prioritized trusted contacts (Mom, Priya, Rohan).</p>
-        </div>
-        <button id="demoLoginBtn" class="btn btn-accent">Demo Quick-Login</button>
-      </div>
-
       <div class="segmented" role="tablist">
         <button class="seg-btn active" id="tabSignIn" data-auth-tab="signin">Sign In</button>
         <button class="seg-btn" id="tabSignUp" data-auth-tab="signup">Create Account</button>
@@ -1069,11 +1061,11 @@ input:focus, select:focus, textarea:focus {
       <form id="signInForm" class="auth-form">
         <div class="field">
           <label for="loginEmail">Email Address</label>
-          <input type="email" id="loginEmail" required placeholder="aarav@safeconnect.demo" value="aarav@safeconnect.demo" />
+          <input type="email" id="loginEmail" required placeholder="you@example.com" />
         </div>
         <div class="field">
           <label for="loginPassword">Password</label>
-          <input type="password" id="loginPassword" required placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢" value="demo1234" />
+          <input type="password" id="loginPassword" required placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢" />
         </div>
         <button type="submit" class="btn btn-primary btn-full">Sign In to SafeConnect</button>
       </form>
@@ -1083,7 +1075,7 @@ input:focus, select:focus, textarea:focus {
         <div class="grid-2">
           <div class="field">
             <label for="regName">Full Name</label>
-            <input type="text" id="regName" required placeholder="Aarav Sharma" />
+            <input type="text" id="regName" required placeholder="Full name" />
           </div>
           <div class="field">
             <label for="regPhone">Phone Number</label>
@@ -1582,7 +1574,7 @@ input:focus, select:focus, textarea:focus {
             </div>
             <div class="action-row">
               <button type="submit" class="btn btn-secondary btn-sm">Save &amp; Test Connection</button>
-              <button type="button" id="resetDemoDataBtn" class="btn btn-outline-danger btn-sm">Reset All Demo Data</button>
+              <button type="button" id="resetDemoDataBtn" class="btn btn-outline-danger btn-sm">Clear All Local Data</button>
             </div>
             <div id="connectorStatusMsg" class="small muted"></div>
           </form>
@@ -1622,49 +1614,8 @@ window.SafeConnectConfig = {
     longitude: 75.1240,
     accuracy: 12
   },
-  DEFAULT_DEMO_USER: {
-    user_id: 'USER-01',
-    name: 'Aarav Sharma',
-    email: 'aarav@safeconnect.demo',
-    password_hash: 'demo1234',
-    phone: '+91 98765 43210',
-    blood_group: 'O+ | No known allergies',
-    emergency_notes: 'Travelling solo. Contact Mom first if unreachable.',
-    default_timeout_seconds: 30,
-    created_at: '2026-12-12T10:00:00.000Z'
-  },
-  DEFAULT_CONTACTS: [
-    {
-      contact_id: 'CTC-101',
-      user_id: 'USER-01',
-      name: 'Mom (Kavita Sharma)',
-      relationship: 'Family member',
-      channel: '+91 98200 11223',
-      priority: 1,
-      authorized: true,
-      access_token: 'tok-mom-9182'
-    },
-    {
-      contact_id: 'CTC-102',
-      user_id: 'USER-01',
-      name: 'Priya (Friend)',
-      relationship: 'Friend',
-      channel: 'priya.nair@example.com',
-      priority: 2,
-      authorized: true,
-      access_token: 'tok-priya-4410'
-    },
-    {
-      contact_id: 'CTC-103',
-      user_id: 'USER-01',
-      name: 'Rohan (Brother)',
-      relationship: 'Emergency contact',
-      channel: '+91 98111 77889',
-      priority: 3,
-      authorized: true,
-      access_token: 'tok-rohan-7731'
-    }
-  ]
+  DEFAULT_DEMO_USER: null,
+  DEFAULT_CONTACTS: []
 };
 
 
@@ -1700,8 +1651,8 @@ window.SafeConnectConfig = {
       },
       dispatchLog: [],
       tables: {
-        users: [{ ...DEFAULT_DEMO_USER }],
-        trusted_contacts: DEFAULT_CONTACTS.map((c) => ({ ...c })),
+        users: [],
+        trusted_contacts: [],
         emergency_alerts: [],
         location_updates: [],
         battery_updates: [],
@@ -1719,6 +1670,23 @@ window.SafeConnectConfig = {
       if (!raw) return createInitialState();
       const parsed = JSON.parse(raw);
       if (!parsed || !parsed.tables) return createInitialState();
+      if (Array.isArray(parsed.tables.users)) {
+        parsed.tables.users = parsed.tables.users.filter((user) =>
+          user.user_id !== 'USER-01' &&
+          !String(user.email || '').toLowerCase().includes('@safeconnect.demo') &&
+          !String(user.name || '').toLowerCase().includes('aarav sharma')
+        );
+      }
+      if (Array.isArray(parsed.tables.trusted_contacts)) {
+        parsed.tables.trusted_contacts = parsed.tables.trusted_contacts.filter((contact) =>
+          contact.user_id !== 'USER-01' &&
+          !String(contact.access_token || '').startsWith('tok-')
+        );
+      }
+      if (!parsed.tables.users?.some((user) => user.user_id === parsed.sessionUserId)) {
+        parsed.sessionUserId = null;
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
       return parsed;
     } catch (err) {
       console.warn('Failed to load SafeConnect state, resetting:', err);
@@ -1812,7 +1780,7 @@ window.SafeConnectConfig = {
     },
     resetAll: () => {
       state = createInitialState();
-      state.sessionUserId = DEFAULT_DEMO_USER.user_id;
+      state.sessionUserId = null;
       persist(true);
       notify();
     },
@@ -2164,7 +2132,7 @@ window.SafeConnectConfig = {
   function createAlert() {
     const user = Store.getCurrentUser();
     if (!user) {
-      if (onToastCallback) onToastCallback('Please sign in or use Demo Quick-Login first.', 'warn');
+      if (onToastCallback) onToastCallback('Please sign in or create an account first.', 'warn');
       return null;
     }
 
@@ -3067,17 +3035,6 @@ window.SafeConnectConfig = {
       });
     });
 
-    document.getElementById('demoLoginBtn').addEventListener('click', () => {
-      Store.mutate((s) => {
-        if (!s.tables.users.some((u) => u.user_id === Config.DEFAULT_DEMO_USER.user_id)) {
-          s.tables.users.push({ ...Config.DEFAULT_DEMO_USER });
-        }
-        s.sessionUserId = Config.DEFAULT_DEMO_USER.user_id;
-      });
-      closeAuthOverlay();
-      showToast('Signed in as Aarav Sharma (Demo User).', 'success');
-    });
-
     document.getElementById('signInForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const email = document.getElementById('loginEmail').value.trim().toLowerCase();
@@ -3086,7 +3043,7 @@ window.SafeConnectConfig = {
         (u) => u.email.toLowerCase() === email && u.password_hash === password
       );
       if (!found) {
-        showToast('Invalid email or password. Try Demo Quick-Login!', 'danger');
+        showToast('Invalid email or password.', 'danger');
         return;
       }
       Store.mutate((s) => { s.sessionUserId = found.user_id; });
@@ -3329,7 +3286,7 @@ window.SafeConnectConfig = {
 
     document.getElementById('resetDemoDataBtn').addEventListener('click', () => {
       Store.resetAll();
-      showToast('All demo data reset to defaults.', 'info');
+      showToast('All local accounts and data cleared.', 'info');
     });
 
     document.getElementById('dbInspectorSelect').addEventListener('change', () => render());
@@ -3340,9 +3297,6 @@ window.SafeConnectConfig = {
     const token = params.get('responderToken');
     if (token) {
       const state = Store.getState();
-      if (!state.sessionUserId) {
-        Store.mutate((s) => { s.sessionUserId = Config.DEFAULT_DEMO_USER.user_id; }, { broadcast: false });
-      }
       const match = Store.getState().tables.trusted_contacts.find((c) => c.access_token === token);
       if (match) {
         selectedResponderContactId = match.contact_id;

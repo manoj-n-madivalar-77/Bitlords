@@ -493,17 +493,6 @@
       });
     });
 
-    document.getElementById('demoLoginBtn').addEventListener('click', () => {
-      Store.mutate((s) => {
-        if (!s.tables.users.some((u) => u.user_id === Config.DEFAULT_DEMO_USER.user_id)) {
-          s.tables.users.push({ ...Config.DEFAULT_DEMO_USER });
-        }
-        s.sessionUserId = Config.DEFAULT_DEMO_USER.user_id;
-      });
-      closeAuthOverlay();
-      showToast('Signed in as Aarav Sharma (Demo User).', 'success');
-    });
-
     document.getElementById('signInForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const email = document.getElementById('loginEmail').value.trim().toLowerCase();
@@ -512,7 +501,7 @@
         (u) => u.email.toLowerCase() === email && u.password_hash === password
       );
       if (!found) {
-        showToast('Invalid email or password. Try Demo Quick-Login!', 'danger');
+        showToast('Invalid email or password.', 'danger');
         return;
       }
       Store.mutate((s) => { s.sessionUserId = found.user_id; });
@@ -755,7 +744,7 @@
 
     document.getElementById('resetDemoDataBtn').addEventListener('click', () => {
       Store.resetAll();
-      showToast('All demo data reset to defaults.', 'info');
+      showToast('All local accounts and data cleared.', 'info');
     });
 
     document.getElementById('dbInspectorSelect').addEventListener('change', () => render());
@@ -766,9 +755,6 @@
     const token = params.get('responderToken');
     if (token) {
       const state = Store.getState();
-      if (!state.sessionUserId) {
-        Store.mutate((s) => { s.sessionUserId = Config.DEFAULT_DEMO_USER.user_id; }, { broadcast: false });
-      }
       const match = Store.getState().tables.trusted_contacts.find((c) => c.access_token === token);
       if (match) {
         selectedResponderContactId = match.contact_id;
