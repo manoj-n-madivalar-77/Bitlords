@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SafeConnect – Emergency Coordination System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Mandatory Safety Banner -->
+  <div class="safety-banner" role="banner">
+    <span class="safety-dot"></span>
+    <strong>DEMO INTERFACE:</strong> Simulated alerts only — illustrative prototype, not connected to real emergency services (911/112).
+  </div>
+
+  <!-- Top Navigation Header -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand" id="brandHomeBtn" title="SafeConnect Home">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <path d="M12 8v4m0 4h.01" />
+          </svg>
+        </div>
+        <div>
+          <span class="brand-name">SafeConnect</span>
+          <span class="brand-sub">Emergency Coordination</span>
+        </div>
+      </div>
+
+      <div id="globalStatusPill" class="status-pill status-ready">
+        <span class="pulse-dot"></span>
+        <span id="globalStatusText">System Ready</span>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" id="mainNav" aria-label="Primary modules">
+      <button class="nav-tab active" data-view="sos">SOS Console</button>
+      <button class="nav-tab" data-view="tracking">Live GPS &amp; Battery</button>
+      <button class="nav-tab" data-view="contacts">Trusted Contacts</button>
+      <button class="nav-tab" data-view="responder">
+        Responder Portal
+        <span id="responderBadge" class="tab-badge hidden">1</span>
+      </button>
+      <button class="nav-tab" data-view="dashboard">Dashboard &amp; Escalation</button>
+      <button class="nav-tab" data-view="architecture">Profile &amp; System</button>
+    </nav>
+
+    <div class="topbar-right">
+      <div class="engine-indicator" id="engineIndicator" title="Escalation engine mode">
+        <span class="engine-dot"></span>
+        <span id="engineModeLabel">Local Engine</span>
+      </div>
+      <div id="userChip" class="user-chip hidden">
+        <span id="userAvatar" class="avatar">AS</span>
+        <span id="userNameShort" class="user-name-short">User</span>
+        <button id="logoutBtn" class="btn btn-ghost btn-xs" title="Sign out">Sign out</button>
+      </div>
+      <button id="openAuthBtn" class="btn btn-primary btn-sm">Sign In</button>
+    </div>
+  </header>
+
+  <!-- Toast / Simulated Push Notification Stack -->
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <!-- Authentication View (Shown when signed out or modal requested) -->
+  <section id="authOverlay" class="auth-overlay hidden" aria-label="Authentication">
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="brand-icon large">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <path d="M12 8v4m0 4h.01" />
+          </svg>
+        </div>
+        <h1>Welcome to SafeConnect</h1>
+        <p class="muted">Sign in or create an emergency profile to enable one-tap SOS alerts, live telemetry, and automated contact escalation.</p>
+      </div>
+
+      <div class="demo-quickstart">
+        <div>
+          <strong>Instant Prototype Demo</strong>
+          <p class="muted small">Loads demo user <em>Aarav Sharma</em> + 3 prioritized trusted contacts (Mom, Priya, Rohan).</p>
+        </div>
+        <button id="demoLoginBtn" class="btn btn-accent">Demo Quick-Login</button>
+      </div>
+
+      <div class="segmented" role="tablist">
+        <button class="seg-btn active" id="tabSignIn" data-auth-tab="signin">Sign In</button>
+        <button class="seg-btn" id="tabSignUp" data-auth-tab="signup">Create Account</button>
+      </div>
+
+      <!-- Sign In Form -->
+      <form id="signInForm" class="auth-form">
+        <div class="field">
+          <label for="loginEmail">Email Address</label>
+          <input type="email" id="loginEmail" required placeholder="aarav@safeconnect.demo" value="aarav@safeconnect.demo" />
+        </div>
+        <div class="field">
+          <label for="loginPassword">Password</label>
+          <input type="password" id="loginPassword" required placeholder="••••••••" value="demo1234" />
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Sign In to SafeConnect</button>
+      </form>
+
+      <!-- Sign Up Form -->
+      <form id="signUpForm" class="auth-form hidden">
+        <div class="grid-2">
+          <div class="field">
+            <label for="regName">Full Name</label>
+            <input type="text" id="regName" required placeholder="Aarav Sharma" />
+          </div>
+          <div class="field">
+            <label for="regPhone">Phone Number</label>
+            <input type="tel" id="regPhone" required placeholder="+91 98765 43210" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="regEmail">Email</label>
+            <input type="email" id="regEmail" required placeholder="you@example.com" />
+          </div>
+          <div class="field">
+            <label for="regPassword">Password</label>
+            <input type="password" id="regPassword" required minlength="4" placeholder="Create password" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="regBlood">Blood Group / Medical Tag</label>
+            <input type="text" id="regBlood" placeholder="O+ | No known allergies" />
+          </div>
+          <div class="field">
+            <label for="regTimeout">Escalation Timeout (sec)</label>
+            <select id="regTimeout">
+              <option value="15">15s (Fast Demo)</option>
+              <option value="30" selected>30s (Recommended Demo)</option>
+              <option value="60">60s (Standard)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="regNotes">Emergency Instructions</label>
+          <textarea id="regNotes" rows="2" placeholder="Important medical or safety notes for responders..."></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Create Account &amp; Continue</button>
+      </form>
+
+      <div class="auth-footer">
+        <button id="closeAuthOverlayBtn" class="btn btn-ghost btn-sm hidden">Return to App</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Workspace -->
+  <main class="container">
+    <!-- VIEW 1: SOS CONSOLE (Module 2 + Live Summary) -->
+    <section id="view-sos" class="view active">
+      <div class="sos-layout">
+        <!-- Left: Primary SOS Trigger Panel -->
+        <div class="card sos-hero-card">
+          <div class="card-header">
+            <div>
+              <h2>Emergency SOS Activation</h2>
+              <p class="muted small">One-tap distress trigger with instant telemetry &amp; tiered escalation</p>
+            </div>
+            <span id="sosAlertIdBadge" class="mono-badge">NO ACTIVE ALERT</span>
+          </div>
+
+          <div class="sos-center">
+            <div class="sos-ring" id="sosRing">
+              <button id="sosTriggerBtn" class="sos-button" aria-label="Trigger Emergency SOS">
+                <span class="sos-label">SOS</span>
+                <span class="sos-sublabel" id="sosBtnSub">TAP FOR EMERGENCY</span>
+              </button>
+            </div>
+            <p class="sos-caption" id="sosCaption">
+              Pressing SOS creates a simulated emergency event, streams GPS &amp; battery telemetry, and notifies Priority 1 contacts immediately.
+            </p>
+          </div>
+
+          <!-- Active Alert Controls -->
+          <div id="activeAlertControls" class="active-controls hidden">
+            <div class="alert-meta-grid">
+              <div class="meta-box">
+                <span class="meta-label">Alert ID</span>
+                <strong id="activeAlertId" class="mono">SC-1024</strong>
+              </div>
+              <div class="meta-box">
+                <span class="meta-label">Triggered At</span>
+                <strong id="activeAlertTime" class="mono">--:--:--</strong>
+              </div>
+              <div class="meta-box">
+                <span class="meta-label">Current Tier</span>
+                <strong id="activeAlertTier">Priority 1</strong>
+              </div>
+              <div class="meta-box">
+                <span class="meta-label">Next Escalation</span>
+                <strong id="activeEscalationTimer" class="mono text-warn">30s</strong>
+              </div>
+            </div>
+
+            <div class="action-row">
+              <button id="resolveAlertBtn" class="btn btn-success">Mark Safe / Resolve Alert</button>
+              <button id="cancelAlertBtn" class="btn btn-outline-danger">Cancel False Alarm</button>
+              <button id="forceEscalateBtn" class="btn btn-secondary" title="Demo helper: jump straight to next tier">Simulate Timeout (+Next Tier)</button>
+            </div>
+          </div>
+
+          <!-- Settings quick bar -->
+          <div class="sos-footer-bar">
+            <div class="inline-control">
+              <label for="sosTimeoutSelect">Escalation Timeout:</label>
+              <select id="sosTimeoutSelect">
+                <option value="10">10 seconds (Quick Test)</option>
+                <option value="30" selected>30 seconds (Demo MVP)</option>
+                <option value="60">60 seconds (Standard)</option>
+                <option value="120">120 seconds</option>
+              </select>
+            </div>
+            <div class="inline-control">
+              <label for="telemetryModeToggle">Telemetry Mode:</label>
+              <select id="telemetryModeToggle">
+                <option value="simulation" selected>Simulation Mode (Demo Coords)</option>
+                <option value="live">Live Device Mode (Browser APIs)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Live Status Snapshot -->
+        <div class="sos-side-stack">
+          <!-- Telemetry Snapshot Card -->
+          <div class="card">
+            <div class="card-header">
+              <h3>Live GPS &amp; Battery Snapshot</h3>
+              <button class="btn btn-ghost btn-xs" data-goto="tracking">Open Full Map →</button>
+            </div>
+            <div class="telemetry-mini-grid">
+              <div class="stat-tile">
+                <span class="stat-label">Coordinates</span>
+                <strong id="miniCoords" class="mono">15.3647, 75.1240</strong>
+                <span id="miniAccuracy" class="muted small">Accuracy: ±12 m (Sim)</span>
+              </div>
+              <div class="stat-tile">
+                <span class="stat-label">Battery Status</span>
+                <strong id="miniBattery">78%</strong>
+                <span id="miniCharging" class="muted small">Discharging</span>
+              </div>
+            </div>
+            <div class="mini-map-links">
+              <span id="miniLastUpdate" class="muted small">Last updated: Just now</span>
+              <a id="miniGoogleMapsLink" href="https://maps.google.com/?q=15.3647,75.1240" target="_blank" rel="noopener noreferrer" class="link-btn">Open Google Maps ↗</a>
+            </div>
+          </div>
+
+          <!-- Responder Summary Card -->
+          <div class="card">
+            <div class="card-header">
+              <h3>Responder Status</h3>
+              <button class="btn btn-ghost btn-xs" data-goto="responder">Simulate Responder →</button>
+            </div>
+            <div id="miniResponderList" class="responder-list compact"></div>
+          </div>
+
+          <!-- Recent Notifications Log -->
+          <div class="card">
+            <div class="card-header">
+              <h3>Dispatch Log (Simulated Push / SMS)</h3>
+              <span id="dispatchCountBadge" class="badge">0 sent</span>
+            </div>
+            <div id="miniDispatchLog" class="dispatch-log">
+              <p class="muted small">No emergency notifications dispatched yet.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: LIVE GPS & BATTERY TRACKING (Module 3) -->
+    <section id="view-tracking" class="view">
+      <div class="page-head">
+        <div>
+          <h2>Live GPS &amp; Battery Telemetry</h2>
+          <p class="muted">Real browser Geolocation/Battery APIs with Simulation Mode and resilience controls</p>
+        </div>
+        <div class="btn-group">
+          <button id="btnModeSim" class="btn btn-sm btn-primary">Simulation Mode</button>
+          <button id="btnModeLive" class="btn btn-sm btn-secondary">Live Device Mode</button>
+          <button id="btnSimulateGpsLoss" class="btn btn-sm btn-outline-warn">Toggle GPS Loss</button>
+          <button id="btnSimulateLowBattery" class="btn btn-sm btn-outline-danger">Drop Battery (12%)</button>
+        </div>
+      </div>
+
+      <div class="tracking-grid">
+        <!-- Map Panel -->
+        <div class="card map-card">
+          <div class="card-header">
+            <div>
+              <h3>Live Location Map</h3>
+              <span id="mapModeDesc" class="muted small">Interactive OpenStreetMap / Tactical Radar View</span>
+            </div>
+            <a id="fullGoogleMapsLink" href="https://maps.google.com/?q=15.3647,75.1240" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">
+              Google Maps Link ↗
+            </a>
+          </div>
+          <div class="map-container-wrap">
+            <div id="leafletMap" class="leaflet-map"></div>
+            <div id="radarFallback" class="radar-fallback hidden"></div>
+            <div id="gpsLostOverlay" class="gps-lost-overlay hidden">
+              <strong>GPS Signal Lost / Stale</strong>
+              <span>Showing last known coordinates. Retrying satellite/network lock...</span>
+            </div>
+          </div>
+          <div class="map-footer">
+            <span>Trail points recorded: <strong id="trailCount">0</strong></span>
+            <span>Last received: <strong id="lastTelemetryAge">Just now</strong></span>
+          </div>
+        </div>
+
+        <!-- Telemetry Details & JSON Stream -->
+        <div class="telemetry-side">
+          <div class="card">
+            <h3>LocationCard</h3>
+            <div class="kv-list">
+              <div class="kv-row"><span>Latitude</span><strong id="telLat" class="mono">15.3647</strong></div>
+              <div class="kv-row"><span>Longitude</span><strong id="telLng" class="mono">75.1240</strong></div>
+              <div class="kv-row"><span>Accuracy</span><strong id="telAcc" class="mono">±12 m</strong></div>
+              <div class="kv-row"><span>Source</span><strong id="telSource">Simulation Stream</strong></div>
+              <div class="kv-row"><span>Updated</span><strong id="telLocTime" class="mono">--</strong></div>
+            </div>
+            <button id="pingLocationBtn" class="btn btn-secondary btn-full btn-sm">Force Telemetry Refresh</button>
+          </div>
+
+          <div class="card">
+            <h3>BatteryCard</h3>
+            <div class="battery-visual">
+              <div class="battery-bar-outer">
+                <div id="batteryBarFill" class="battery-bar-fill" style="width: 78%;"></div>
+              </div>
+              <strong id="telBatPct" class="battery-pct">78%</strong>
+            </div>
+            <div class="kv-list">
+              <div class="kv-row"><span>Charging Status</span><strong id="telCharging">Not Charging</strong></div>
+              <div class="kv-row"><span>Power Warning</span><strong id="telPowerWarn">Normal</strong></div>
+              <div class="kv-row"><span>Updated</span><strong id="telBatTime" class="mono">--</strong></div>
+            </div>
+            <div class="btn-group mt-sm">
+              <button id="toggleChargeSimBtn" class="btn btn-ghost btn-xs">Toggle Charging (Sim)</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Live JSON Payload</h3>
+              <span class="mono-badge">location_updates</span>
+            </div>
+            <pre id="telemetryJsonPreview" class="code-block"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: TRUSTED CONTACTS MANAGEMENT (Module 4) -->
+    <section id="view-contacts" class="view">
+      <div class="page-head">
+        <div>
+          <h2>Trusted Contacts &amp; Permissions</h2>
+          <p class="muted">Manage escalation priority (1 → 2 → 3) and location-viewing authorization</p>
+        </div>
+      </div>
+
+      <div class="contacts-grid">
+        <div class="card">
+          <h3>Add / Edit Trusted Contact</h3>
+          <form id="contactForm" class="stack-form">
+            <input type="hidden" id="contactEditId" />
+            <div class="field">
+              <label for="contactName">Full Name</label>
+              <input type="text" id="contactName" required placeholder="e.g. Mom / Priya / Rohan" />
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="contactRelation">Relationship</label>
+                <select id="contactRelation">
+                  <option value="Family member">Family member</option>
+                  <option value="Friend">Friend</option>
+                  <option value="Emergency contact">Emergency contact</option>
+                  <option value="Colleague">Colleague</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="contactPriority">Escalation Priority</label>
+                <select id="contactPriority">
+                  <option value="1">Priority 1 (Immediate - 0s)</option>
+                  <option value="2">Priority 2 (1st Escalation)</option>
+                  <option value="3">Priority 3 (2nd Escalation)</option>
+                  <option value="4">Priority 4 (Backup)</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="contactChannel">Phone Number or Email</label>
+              <input type="text" id="contactChannel" required placeholder="+91 98200 11223 or mom@example.com" />
+            </div>
+            <div class="checkbox-row">
+              <input type="checkbox" id="contactAuthorized" checked />
+              <label for="contactAuthorized">Authorize push/SMS alerts &amp; live GPS location access</label>
+            </div>
+            <div class="action-row">
+              <button type="submit" class="btn btn-primary" id="saveContactBtn">Save Contact</button>
+              <button type="button" class="btn btn-ghost hidden" id="cancelEditContactBtn">Cancel Edit</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Authorized Contact Roster</h3>
+            <span id="contactsCountBadge" class="badge">0 contacts</span>
+          </div>
+          <p class="muted small mb-md">Only contacts marked <strong>Authorized</strong> can view shared live GPS coordinates or acknowledge an SOS alert.</p>
+          <div id="contactsTableWrap" class="contacts-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: RESPONDER ACKNOWLEDGMENT PORTAL (Module 5) -->
+    <section id="view-responder" class="view">
+      <div class="page-head">
+        <div>
+          <h2>Responder Acknowledgment Portal</h2>
+          <p class="muted">Simulates what a trusted contact sees when opening their emergency notification link</p>
+        </div>
+        <div class="inline-control">
+          <label for="responderActorSelect">Viewing As Contact:</label>
+          <select id="responderActorSelect"></select>
+        </div>
+      </div>
+
+      <div class="responder-grid">
+        <div class="card" id="responderCard">
+          <div id="responderContent"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Access Control &amp; Multi-Tab Demo</h3>
+            <span class="mono-badge">Authorized Gate</span>
+          </div>
+          <p class="muted small">
+            Each authorized contact receives a unique token link. If you open a link in another browser tab, clicking <strong>"I'm Responding"</strong> syncs immediately back to the main dashboard via <code>BroadcastChannel</code> (or Supabase Realtime when connected).
+          </p>
+          <div id="responderShareLinks" class="share-links-list"></div>
+
+          <div class="divider"></div>
+          <h4>Test Unauthorized Access Guard</h4>
+          <p class="muted small">Verify that an unauthorized person or revoked contact cannot view live GPS coordinates.</p>
+          <button id="testUnauthorizedBtn" class="btn btn-outline-warn btn-sm">Simulate Unauthorized Viewer</button>
+          <div id="unauthorizedTestResult" class="mt-sm"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 5: EMERGENCY DASHBOARD & ESCALATION (Modules 5 & 6) -->
+    <section id="view-dashboard" class="view">
+      <div class="page-head">
+        <div>
+          <h2>Emergency Response &amp; Escalation Dashboard</h2>
+          <p class="muted">Real-time responder matrix, automated timeout escalation engine, and historical audit trail</p>
+        </div>
+        <div class="inline-control">
+          <label for="stoppingPolicySelect">Escalation Stopping Policy:</label>
+          <select id="stoppingPolicySelect">
+            <option value="any" selected>Stop when ANY contact acknowledges</option>
+            <option value="priority1">Continue until Priority 1 acknowledges</option>
+            <option value="manual">Escalate all tiers unless manually resolved</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Summary KPI Strip -->
+      <div class="kpi-grid">
+        <div class="card kpi-card">
+          <span class="kpi-label">Active Alert ID</span>
+          <strong id="dashAlertId" class="kpi-val mono">—</strong>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Alert Status</span>
+          <strong id="dashStatus" class="kpi-val">System Ready</strong>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Escalation Stage</span>
+          <strong id="dashStage" class="kpi-val">Idle</strong>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Total Historical Alerts</span>
+          <strong id="dashTotalAlerts" class="kpi-val">0</strong>
+        </div>
+      </div>
+
+      <div class="dashboard-grid">
+        <!-- Responder Matrix -->
+        <div class="card">
+          <div class="card-header">
+            <h3>Responder Status Matrix</h3>
+            <span id="dashMatrixSub" class="muted small">Per-contact notification &amp; ack state</span>
+          </div>
+          <div id="dashResponderMatrix" class="responder-list"></div>
+        </div>
+
+        <!-- Escalation Timeline -->
+        <div class="card">
+          <div class="card-header">
+            <h3>Escalation &amp; Event Timeline</h3>
+            <span class="mono-badge">escalation_logs</span>
+          </div>
+          <div id="escalationTimeline" class="timeline"></div>
+        </div>
+      </div>
+
+      <!-- Historical Alerts Table -->
+      <div class="card mt-lg">
+        <div class="card-header">
+          <h3>Emergency Response History</h3>
+          <button id="clearHistoryBtn" class="btn btn-ghost btn-xs">Clear History</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Alert ID</th>
+                <th>Status</th>
+                <th>Created At</th>
+                <th>Location</th>
+                <th>Battery</th>
+                <th>Responded By</th>
+                <th>Escalation Peak</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 6: PROFILE, SUPABASE CONNECTOR & ARCHITECTURE (Module 1 + Tech Stack) -->
+    <section id="view-architecture" class="view">
+      <div class="page-head">
+        <div>
+          <h2>User Profile, Backend Connector &amp; Architecture</h2>
+          <p class="muted">Manage emergency profile, optionally connect Node.js / Supabase, and inspect database tables</p>
+        </div>
+      </div>
+
+      <div class="arch-grid">
+        <!-- Profile Card -->
+        <div class="card">
+          <h3>Module 1: User Profile &amp; Medical Info</h3>
+          <form id="profileForm" class="stack-form">
+            <div class="grid-2">
+              <div class="field">
+                <label for="profName">Full Name</label>
+                <input type="text" id="profName" required />
+              </div>
+              <div class="field">
+                <label for="profPhone">Phone</label>
+                <input type="tel" id="profPhone" required />
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="profEmail">Email</label>
+                <input type="email" id="profEmail" required />
+              </div>
+              <div class="field">
+                <label for="profBlood">Blood Group / Allergies</label>
+                <input type="text" id="profBlood" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="profNotes">Emergency Instructions</label>
+              <textarea id="profNotes" rows="2"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">Update Profile</button>
+          </form>
+        </div>
+
+        <!-- Optional Backend / Supabase Connector -->
+        <div class="card">
+          <h3>Backend &amp; Supabase Integration (Optional)</h3>
+          <p class="muted small">
+            Runs out-of-the-box in local browser mode. To sync with the included <code>backend/server.js</code> or your Supabase project, enter endpoints below:
+          </p>
+          <form id="connectorForm" class="stack-form">
+            <div class="field">
+              <label for="cfgBackendUrl">Node.js Backend URL (optional)</label>
+              <input type="url" id="cfgBackendUrl" placeholder="http://localhost:4000" />
+            </div>
+            <div class="field">
+              <label for="cfgSupabaseUrl">Supabase Project URL (optional)</label>
+              <input type="url" id="cfgSupabaseUrl" placeholder="https://xyzcompany.supabase.co" />
+            </div>
+            <div class="field">
+              <label for="cfgSupabaseKey">Supabase Anon Key (optional)</label>
+              <input type="password" id="cfgSupabaseKey" placeholder="eyJ..." />
+            </div>
+            <div class="action-row">
+              <button type="submit" class="btn btn-secondary btn-sm">Save &amp; Test Connection</button>
+              <button type="button" id="resetDemoDataBtn" class="btn btn-outline-danger btn-sm">Reset All Demo Data</button>
+            </div>
+            <div id="connectorStatusMsg" class="small muted"></div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Database Tables Live Inspector -->
+      <div class="card mt-lg">
+        <div class="card-header">
+          <div>
+            <h3>Live Database Schema Inspector (5+ Core Tables)</h3>
+            <span class="muted small">Inspect real-time records across <code>users</code>, <code>trusted_contacts</code>, <code>emergency_alerts</code>, <code>location_updates</code>, <code>battery_updates</code>, <code>acknowledgments</code>, and <code>escalation_logs</code></span>
+          </div>
+          <select id="dbInspectorSelect">
+            <option value="emergency_alerts">emergency_alerts</option>
+            <option value="trusted_contacts">trusted_contacts</option>
+            <option value="location_updates">location_updates</option>
+            <option value="battery_updates">battery_updates</option>
+            <option value="acknowledgments">acknowledgments</option>
+            <option value="escalation_logs">escalation_logs</option>
+            <option value="users">users</option>
+          </select>
+        </div>
+        <pre id="dbInspectorJson" class="code-block tall"></pre>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="js/config.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/telemetry.js"></script>
+  <script src="js/escalation.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
